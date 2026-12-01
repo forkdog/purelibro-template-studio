@@ -117,11 +117,10 @@ h2 { font-size: .94rem; font-weight: 680; }
   justify-content: space-between;
   gap: 16px;
   padding: 11px 20px;
-  background: var(--toolbar);
 }
-.preview-bar { min-height: 62px; border-bottom: 1px solid var(--line); }
+.preview-bar { min-height: 62px; border-bottom: 1px solid var(--line); background: var(--panel); }
 .preview-options { display: flex; align-items: center; gap: 18px; }
-.preview-footer { min-height: 39px; border-top: 1px solid var(--line); color: var(--muted); font-size: .8125rem; }
+.preview-footer { min-height: 39px; border-top: 1px solid var(--line); background: var(--toolbar); color: var(--muted); font-size: .8125rem; }
 .preview-footer output { font-variant-numeric: tabular-nums; }
 .stage {
   flex: 1;
@@ -131,9 +130,7 @@ h2 { font-size: .94rem; font-weight: 680; }
   justify-items: center;
   align-content: start;
   padding: clamp(22px, 4vw, 66px) clamp(12px, 3.4vw, 52px);
-  background-color: #e9eee8;
-  background-image: radial-gradient(#bcc8bf 0.65px, transparent 0.65px);
-  background-size: 18px 18px;
+  background: var(--panel);
 }
 #preview {
   display: block;
@@ -181,7 +178,7 @@ h2 { font-size: .94rem; font-weight: 680; }
 .switch:checked::after { transform: translateX(13px); }
 
 .inspector { border-left: 1px solid var(--line); }
-.inspector-tabs { display: flex; border-bottom: 1px solid var(--line); background: var(--toolbar); padding-inline: 15px; min-height: 62px; }
+.inspector-tabs { display: flex; border-bottom: 1px solid var(--line); background: var(--panel); padding-inline: 15px; min-height: 62px; }
 .inspector-tabs button {
   flex: 1;
   color: var(--muted);
