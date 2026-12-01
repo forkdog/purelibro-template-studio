@@ -250,7 +250,7 @@ function normalizeBlocks(source) {
 export function normalizeTemplate(raw) {
   const source = object(raw, "模板");
   if (source.type !== TEMPLATE_TYPE) throw new Error("请选择一个 PureLibro 书摘模板。");
-  if (source.version !== TEMPLATE_VERSION) throw new Error("这份模板使用了工作室暂不支持的格式版本。");
+  if (source.version !== TEMPLATE_VERSION) throw new Error("这份模板使用了制作页暂不支持的格式版本。");
   const assets = normalizeAssets(source.assets);
   const rawStyles = object(source.typography ?? {}, "文字样式");
   if (Object.keys(rawStyles).some(key => !TEXT_BLOCKS.includes(key))) throw new Error("模板包含未知的文字区块。");

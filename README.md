@@ -1,17 +1,17 @@
-# PureLibro 书摘模板工作室
+# PureLibro 书摘模板制作
 
 为 PureLibro 制作可以反复套用的书摘模板。打开已有模板继续编辑，或从默认版式开始调整文字、区块和背景。导入的素材与模板打包都在浏览器中处理。
 
-[打开书摘模板工作室](https://forkdog.github.io/purelibro-template-studio/)
+[打开书摘模板制作](https://forkdog.github.io/purelibro-template-studio/)
 
 ## 使用
 
 1. 给模板命名。按区块设置字体、字号、对齐、行高、字间距和段间距，可导入 TTF 或 OTF 字体。
 2. 选择区块显隐和顺序，调整画布、留白、背景图、透明度和铺设方式。用长、短示例摘录检查效果。
 3. 点击「导出模板」下载 `.purelibroexcerpt` 文件。打开 PureLibro 的书摘分享页面，点「书摘模板」和「导入」，再选取文件并确认加入。
-4. 在工作室点「打开模板」，可以打开 v1 的 `.purelibroexcerpt` 或 ZIP 文件继续编辑。
+4. 在制作页点「打开模板」，可以打开 v1 的 `.purelibroexcerpt` 或 ZIP 文件继续编辑。
 
-工作室使用示例内容预览。PureLibro 套用模板时会填入读者选中的实际书摘。浏览器和 iOS 上可用的字体以及文字换行可能不同。
+制作页使用示例内容预览。PureLibro 套用模板时会填入读者选中的实际书摘。浏览器和 iOS 上可用的字体以及文字换行可能不同。
 
 ## 开发与发布
 
@@ -27,6 +27,6 @@ python3 -m http.server 8080 --directory docs
 node --test
 ```
 
-GitHub Pages 从 `main` 分支的 `/docs` 发布。工作室导出的 v1 ZIP 包含根目录 `manifest.json`、选用的素材，以及用于模板图库的 PNG 预览。作者还可以随包附带素材许可文件。
+GitHub Pages 从 `main` 分支的 `/docs` 发布。导出的 v1 ZIP 包含根目录 `manifest.json`、选用的素材，以及用于模板图库的 PNG 预览。作者还可以随包附带素材许可文件。
 
 ZIP 读写使用 [fflate 0.8.3](https://github.com/101arrowz/fflate/tree/v0.8.3) 的浏览器版本。[fflate 许可](docs/vendor/fflate-LICENSE.txt)

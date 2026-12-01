@@ -49,7 +49,7 @@ export async function writePackage({ template, background, fonts, preview, licen
   }
   if (preview) {
     if (preview.type !== "image/png" || !preview.size || preview.size > LIMITS.image) {
-      throw new Error("工作室无法生成合适大小的预览图。");
+      throw new Error("无法生成合适大小的模板预览图。");
     }
     assets.preview = "assets/preview.png";
     packed.set(assets.preview, { file: preview, level: 0 });
