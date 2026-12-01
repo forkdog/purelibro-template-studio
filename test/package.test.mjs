@@ -1,0 +1,79 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { readPackage, writePackage } from "../docs/src/archive.mjs";
+import { newTemplate, normalizeTemplate, TEMPLATE_TYPE } from "../docs/src/manifest.mjs";
+import { unzipSync, zipSync } from "../docs/vendor/fflate.mjs";
+
+const text = new TextEncoder();
+const packageData = template => ({ template, background: null, fonts: new Map(), preview: null, licenses: [] });
+const archiveFile = entries => new File([zipSync(entries)], "模板.purelibroexcerpt");
+
+test("exports the PureLibro v1 manifest and restores editable settings", async () => {
+  const draft = newTemplate();
+  draft.name = " 雨夜手记 ";
+  draft.canvas.width = 560;
+  draft.canvas.paddingX = 50;
+  draft.typography.excerpt.lineHeight = 2.2;
+  draft.typography.excerpt.alignment = "justify";
+  draft.blocks.reverse();
+  const bytes = await writePackage(packageData(draft));
+  const files = unzipSync(bytes);
+  assert.deepEqual(Object.keys(files), ["manifest.json"]);
+  const manifest = JSON.parse(new TextDecoder().decode(files["manifest.json"]));
+  assert.equal(manifest.type, TEMPLATE_TYPE);
+  assert.equal(manifest.version, 1);
+  assert.equal(manifest.name, "雨夜手记");
+  const { template } = await readPackage(new File([bytes], "雨夜手记.purelibroexcerpt"));
+  assert.equal(template.id, draft.id);
+  assert.deepEqual(template.canvas, draft.canvas);
+  assert.deepEqual(template.typography, draft.typography);
+  assert.deepEqual(template.blocks, draft.blocks);
+});
+
+test("packages the referenced font, background, preview, and license bytes", async () => {
+  const draft = newTemplate();
+  draft.typography.excerpt.family = "custom";
+  const result = await writePackage({
+    template: draft,
+    background: new File(["image bytes"], "纸张.png", { type: "image/png" }),
+    fonts: new Map([
+      ["custom", new File(["font bytes"], "手写体.ttf", { type: "font/ttf" })],
+      ["unused", new File(["unused"], "备用.otf", { type: "font/otf" })]
+    ]),
+    preview: new Blob(["preview bytes"], { type: "image/png" }),
+    licenses: [new File(["license bytes"], "OFL.txt")]
+  });
+  const entries = unzipSync(result);
+  const manifest = JSON.parse(new TextDecoder().decode(entries["manifest.json"]));
+  assert.deepEqual(manifest.assets.fonts, { custom: "assets/fonts/手写体.ttf" });
+  assert.equal(manifest.assets.image, "assets/background/纸张.png");
+  assert.equal(manifest.assets.preview, "assets/preview.png");
+  const restored = await readPackage(new File([result], "样例.purelibroexcerpt"));
+  assert.equal(await restored.background.text(), "image bytes");
+  assert.equal(await restored.fonts.get("custom").text(), "font bytes");
+  assert.equal(await restored.licenses[0].text(), "license bytes");
+});
+
+test("opens a minimal v1 manifest with native defaults", async () => {
+  const file = archiveFile({
+    "manifest.json": text.encode(JSON.stringify({
+      type: TEMPLATE_TYPE, version: 1, id: "outside.editor", name: "素页",
+      canvas: {}, blocks: [{ type: "excerpt" }]
+    }))
+  });
+  const { template } = await readPackage(file);
+  assert.equal(template.canvas.width, 420);
+  assert.equal(template.typography.excerpt.size, 19);
+  assert.equal(template.blocks.find(block => block.type === "note").enabled, true);
+  assert.equal(template.blocks.find(block => block.type === "date").enabled, false);
+});
+
+test("rejects incomplete archives and impossible layout values", async () => {
+  const draft = newTemplate();
+  const missingAsset = archiveFile({
+    "manifest.json": text.encode(JSON.stringify({ ...draft, assets: { image: "assets/not-present.png" } }))
+  });
+  await assert.rejects(readPackage(missingAsset), /缺少素材/);
+  assert.throws(() => normalizeTemplate({ ...draft, assets: { image: "assets/../paper.png" } }), /路径无效/);
+  assert.throws(() => normalizeTemplate({ ...draft, canvas: { width: 280, paddingX: 100 } }), /正文宽度/);
+});

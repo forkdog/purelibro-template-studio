@@ -1,0 +1,470 @@
+import {
+  BLOCKS, TEXT_BLOCKS, BUILTIN_FONTS, IMAGE_TYPES, LIMITS, NUMERIC_TEXT, NUMERIC_CANVAS,
+  defaultTextStyle, fileExtension, newTemplate, safeFileName, templateName
+} from "./manifest.mjs";
+import { checkBackground, checkFont, readPackage, writePackage } from "./archive.mjs";
+import { renderCard, thumbnailFor } from "./preview.mjs";
+
+const byID = id => document.getElementById(id);
+const all = selector => Array.from(document.querySelectorAll(selector));
+const fields = {
+  name: byID("template-name"), author: byID("template-author"),
+  list: byID("block-list"), up: byID("move-up"), down: byID("move-down"),
+  textBlock: byID("text-block"), family: byID("font-family"),
+  credit: byID("credit-layout"), text: all("[data-text]"), paper: all("[data-canvas]"),
+  preview: byID("preview"), previewSize: byID("preview-size"), note: byID("show-note"),
+  tabs: all("[data-tab]"), samples: all("[data-sample]"), alignment: all("[data-align]"),
+  status: byID("status"), open: byID("open-template"), export: byID("export-template"),
+  templateFile: byID("template-file"), fontFile: byID("font-file"), imageFile: byID("image-file"),
+  licenseFile: byID("license-file")
+};
+
+let template = newTemplate();
+let resources = { background: null, fonts: new Map(), licenses: [] };
+let activeBlock = "excerpt";
+let activeTextBlock = "excerpt";
+let sample = "short";
+let renderFrame = 0;
+let nextFace = 0;
+let busy = false;
+let noticeTimer;
+
+function notice(message, failure = false) {
+  clearTimeout(noticeTimer);
+  fields.status.textContent = message;
+  fields.status.classList.toggle("is-error", failure);
+  fields.status.setAttribute("aria-live", failure ? "assertive" : "polite");
+  if (!message.endsWith("…")) {
+    noticeTimer = setTimeout(() => { fields.status.textContent = ""; }, failure ? 11000 : 4700);
+  }
+}
+
+function queueRender() {
+  if (!renderFrame) {
+    renderFrame = requestAnimationFrame(() => {
+      renderFrame = 0;
+      const { width, height } = renderCard(fields.preview, template, resources, { sample, includesNote: fields.note.checked });
+      fields.previewSize.textContent = Math.round(width) + " × " + height;
+    });
+  }
+}
+
+function option(label, value) {
+  const element = document.createElement("option");
+  element.textContent = label;
+  element.value = value;
+  return element;
+}
+
+function showPanel(panel, focus = false) {
+  for (const tab of fields.tabs) {
+    const selected = tab.dataset.tab === panel;
+    tab.setAttribute("aria-selected", String(selected));
+    tab.tabIndex = selected ? 0 : -1;
+    byID(tab.getAttribute("aria-controls")).hidden = !selected;
+    if (selected && focus) tab.focus();
+  }
+}
+
+function chooseBlock(kind) {
+  activeBlock = kind;
+  if (TEXT_BLOCKS.includes(kind)) {
+    activeTextBlock = kind;
+    showPanel("type");
+    syncTextFields();
+  } else {
+    showPanel("layout");
+  }
+  syncBlocks();
+}
+
+const blockRows = new Map(Object.entries(BLOCKS).map(([kind, { label, symbol }]) => {
+  const row = document.createElement("li");
+  row.className = "block-row";
+  const button = document.createElement("button");
+  button.type = "button";
+  button.className = "block-button";
+  const icon = document.createElement("span");
+  icon.className = "block-icon";
+  icon.setAttribute("aria-hidden", "true");
+  icon.textContent = symbol;
+  button.append(icon, document.createTextNode(label));
+  button.addEventListener("click", () => chooseBlock(kind));
+  row.append(button);
+  let toggle;
+  if (kind !== "excerpt" && kind !== "note") {
+    toggle = document.createElement("input");
+    toggle.type = "checkbox";
+    toggle.className = "block-visibility";
+    toggle.setAttribute("aria-label", "显示" + label);
+    toggle.addEventListener("change", () => {
+      template.blocks.find(block => block.type === kind).enabled = toggle.checked;
+      syncBlocks();
+      queueRender();
+    });
+    row.append(toggle);
+  }
+  return [kind, { row, button, toggle }];
+}));
+
+function syncBlocks() {
+  const selectedIndex = template.blocks.findIndex(block => block.type === activeBlock);
+  const focus = fields.list.contains(document.activeElement) ? document.activeElement : null;
+  const rows = template.blocks.map(({ type, enabled }) => {
+    const { row, button, toggle } = blockRows.get(type);
+    row.classList.toggle("is-selected", activeBlock === type);
+    row.classList.toggle("is-disabled", !enabled);
+    button.setAttribute("aria-pressed", String(activeBlock === type));
+    if (toggle) toggle.checked = enabled;
+    return row;
+  });
+  if (rows.some((row, index) => fields.list.children[index] !== row)) {
+    fields.list.replaceChildren(...rows);
+    focus?.focus({ preventScroll: true });
+  }
+  fields.up.disabled = selectedIndex < 1;
+  fields.down.disabled = selectedIndex < 0 || selectedIndex === rows.length - 1;
+}
+
+function moveBlock(delta) {
+  const index = template.blocks.findIndex(block => block.type === activeBlock);
+  const destination = index + delta;
+  if (destination < 0 || destination >= template.blocks.length) return;
+  const [block] = template.blocks.splice(index, 1);
+  template.blocks.splice(destination, 0, block);
+  syncBlocks();
+  queueRender();
+}
+
+function syncField(input, value) {
+  if (input.type === "checkbox") input.checked = value;
+  else input.value = input.type === "color" ? value.toLowerCase() : value;
+  if (input.type === "color") input.nextElementSibling.value = value.toUpperCase();
+}
+
+function syncTextFields() {
+  const style = template.typography[activeTextBlock];
+  fields.textBlock.value = activeTextBlock;
+  fields.family.replaceChildren(
+    ...Object.entries(BUILTIN_FONTS).map(([key, label]) => option(label, key)),
+    ...Array.from(resources.fonts, ([key, font]) => option(font.file.name, key))
+  );
+  for (const input of fields.text) syncField(input, style[input.dataset.text]);
+  for (const button of fields.alignment) {
+    button.setAttribute("aria-pressed", String(button.dataset.align === style.alignment));
+  }
+  byID("remove-font").hidden = !resources.fonts.has(style.family);
+  byID("font-count").textContent = resources.fonts.size ? resources.fonts.size + " 个自定义字体" : "TTF / OTF";
+}
+
+function maxHorizontalPadding(width) {
+  return Math.min(NUMERIC_CANVAS.paddingX[1], (width - 160) / 2);
+}
+
+function syncImageFields() {
+  const image = resources.background;
+  byID("image-action").textContent = image ? "替换背景图" : "导入背景图";
+  byID("image-name").textContent = image ? image.file.name : "PNG / JPG / WebP";
+  byID("image-name").title = image ? image.file.name : "";
+  byID("remove-image").hidden = !image;
+  byID("image-settings").hidden = !image;
+  byID("image-opacity").value = template.canvas.imageOpacity + "%";
+}
+
+function syncLicenseList() {
+  byID("license-count").textContent = resources.licenses.length ? String(resources.licenses.length) : "";
+  const items = resources.licenses.map((file, index) => {
+    const row = document.createElement("li");
+    const name = document.createElement("span");
+    name.textContent = file.name;
+    name.title = file.name;
+    const remove = document.createElement("button");
+    remove.type = "button";
+    remove.className = "text-button";
+    remove.textContent = "移除";
+    remove.setAttribute("aria-label", "移除 " + file.name);
+    remove.addEventListener("click", () => {
+      resources.licenses.splice(index, 1);
+      syncLicenseList();
+      byID("choose-license").focus();
+    });
+    row.append(name, remove);
+    return row;
+  });
+  byID("license-list").replaceChildren(...items);
+}
+
+function syncTemplate() {
+  fields.name.value = template.name;
+  fields.author.value = template.author;
+  fields.credit.value = template.creditLayout;
+  const padding = fields.paper.find(input => input.dataset.canvas === "paddingX");
+  padding.max = maxHorizontalPadding(template.canvas.width);
+  for (const input of fields.paper) syncField(input, template.canvas[input.dataset.canvas]);
+  syncBlocks();
+  syncTextFields();
+  syncImageFields();
+  syncLicenseList();
+  queueRender();
+}
+
+function bindControls(inputs, attribute, ranges, getState) {
+  for (const input of inputs) {
+    const key = input.dataset[attribute];
+    const range = ranges[key];
+    if (range) {
+      [input.min, input.max, input.step] = range;
+    }
+    input.addEventListener("input", () => {
+      const state = getState();
+      if (range) {
+        const value = input.valueAsNumber;
+        if (!Number.isFinite(value) || value < Number(input.min) || value > Number(input.max)) return;
+        state[key] = value;
+      } else {
+        state[key] = input.type === "checkbox" ? input.checked : input.value;
+      }
+      if (key === "width" && attribute === "canvas") {
+        const padding = fields.paper.find(control => control.dataset.canvas === "paddingX");
+        padding.max = maxHorizontalPadding(state.width);
+        state.paddingX = Math.min(state.paddingX, Number(padding.max));
+        padding.value = state.paddingX;
+      }
+      if (key === "imageOpacity") byID("image-opacity").value = state[key] + "%";
+      if (input.type === "color") input.nextElementSibling.value = state[key].toUpperCase();
+      if (key === "family") byID("remove-font").hidden = !resources.fonts.has(state.family);
+      queueRender();
+    });
+    if (range) input.addEventListener("change", () => syncField(input, getState()[key]));
+  }
+}
+
+function chooseFile(buttonID, input, callback) {
+  byID(buttonID).addEventListener("click", () => input.click());
+  input.addEventListener("change", () => {
+    const files = Array.from(input.files);
+    input.value = "";
+    if (files.length) callback(files);
+  });
+}
+
+async function loadBackground(file) {
+  checkBackground(file);
+  const extension = fileExtension(file.name);
+  const header = new Uint8Array(await file.slice(0, 12).arrayBuffer());
+  const signatures = {
+    png: () => [137, 80, 78, 71, 13, 10, 26, 10].every((byte, i) => header[i] === byte),
+    webp: () => String.fromCharCode(...header.slice(0, 4)) === "RIFF"
+      && String.fromCharCode(...header.slice(8, 12)) === "WEBP",
+    jpeg: () => header[0] === 255 && header[1] === 216 && header[2] === 255
+  };
+  if (!signatures[extension === "jpg" ? "jpeg" : extension]()) {
+    throw new Error("背景图的文件内容与扩展名不一致。");
+  }
+  const url = URL.createObjectURL(new Blob([file], { type: IMAGE_TYPES[extension] }));
+  const image = new Image();
+  try {
+    await new Promise((resolve, reject) => {
+      image.onload = resolve;
+      image.onerror = () => reject(new Error("无法读取背景图。"));
+      image.src = url;
+    });
+    const { naturalWidth: width, naturalHeight: height } = image;
+    if (!width || !height || width > LIMITS.imageDimension || height > LIMITS.imageDimension || width * height > LIMITS.imagePixels) {
+      throw new Error("背景图尺寸超过 PureLibro 模板支持的范围。");
+    }
+    return { image, file };
+  } finally {
+    URL.revokeObjectURL(url);
+  }
+}
+
+async function loadFont(file) {
+  checkFont(file);
+  const family = "PureLibroStudioFont" + ++nextFace;
+  try {
+    const bytes = new Uint8Array(await file.arrayBuffer());
+    const header = String.fromCharCode(...bytes.slice(0, 4));
+    const trueType = bytes[0] === 0 && bytes[1] === 1 && bytes[2] === 0 && bytes[3] === 0;
+    if (!trueType && header !== "OTTO" && header !== "true" && header !== "typ1") throw new Error("Unsupported font");
+    const face = new FontFace(family, bytes);
+    await face.load();
+    document.fonts.add(face);
+    return { face, file, family };
+  } catch {
+    throw new Error("无法读取字体，请选择有效的 TTF 或 OTF 文件。");
+  }
+}
+
+async function runArchive(action, input) {
+  let worker;
+  try {
+    worker = new Worker(new URL("./archive-worker.mjs", import.meta.url), { type: "module" });
+    const reply = await new Promise((resolve, reject) => {
+      worker.onmessage = ({ data }) => resolve(data);
+      worker.onerror = event => { event.preventDefault(); reject(event); };
+      worker.onmessageerror = reject;
+      worker.postMessage({ action, input });
+    });
+    if (reply.error) throw new Error(reply.error);
+    return reply.result;
+  } catch (error) {
+    if (error instanceof Error && error.name !== "SecurityError" && error.name !== "NotSupportedError") throw error;
+    return action === "open" ? readPackage(input) : writePackage(input);
+  } finally {
+    worker?.terminate();
+  }
+}
+
+async function withFiles(message, work) {
+  if (busy) return;
+  busy = true;
+  const buttons = [fields.open, fields.export, byID("choose-font"), byID("choose-image"), byID("choose-license"), byID("remove-font"), byID("remove-image")];
+  buttons.forEach(button => { button.disabled = true; });
+  notice(message);
+  try {
+    await work();
+  } catch (error) {
+    notice(error.message || "无法处理模板或素材。", true);
+  } finally {
+    busy = false;
+    buttons.forEach(button => { button.disabled = false; });
+  }
+}
+
+async function openTemplate(file) {
+  const opened = await runArchive("open", file);
+  const nextResources = { background: null, fonts: new Map(), licenses: opened.licenses };
+  try {
+    if (opened.background) nextResources.background = await loadBackground(opened.background);
+    for (const [id, font] of opened.fonts) nextResources.fonts.set(id, await loadFont(font));
+  } catch (error) {
+    for (const font of nextResources.fonts.values()) document.fonts.delete(font.face);
+    throw error;
+  }
+  for (const font of resources.fonts.values()) document.fonts.delete(font.face);
+  resources = nextResources;
+  template = opened.template;
+  activeBlock = "excerpt";
+  activeTextBlock = "excerpt";
+  syncTemplate();
+  notice("已打开模板「" + template.name + "」。");
+}
+
+async function exportTemplate() {
+  const snapshot = JSON.parse(JSON.stringify(template));
+  snapshot.name = templateName(snapshot.name);
+  const snapshotResources = {
+    background: resources.background,
+    fonts: new Map(resources.fonts),
+    licenses: resources.licenses.slice()
+  };
+  const preview = await thumbnailFor(snapshot, snapshotResources);
+  const bytes = await runArchive("export", {
+    template: snapshot,
+    background: snapshotResources.background?.file,
+    fonts: new Map(Array.from(snapshotResources.fonts, ([id, asset]) => [id, asset.file])),
+    licenses: snapshotResources.licenses,
+    preview
+  });
+  const url = URL.createObjectURL(new Blob([bytes], { type: "application/zip" }));
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = safeFileName(snapshot.name, "书摘模板") + ".purelibroexcerpt";
+  document.body.append(link);
+  link.click();
+  link.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 30_000);
+  notice("模板已导出，可在 PureLibro 的「书摘模板」中导入。");
+}
+
+for (const kind of TEXT_BLOCKS) fields.textBlock.append(option(BLOCKS[kind].label, kind));
+fields.textBlock.addEventListener("change", () => chooseBlock(fields.textBlock.value));
+fields.name.addEventListener("input", () => { template.name = fields.name.value; });
+fields.author.addEventListener("input", () => { template.author = fields.author.value; });
+fields.credit.addEventListener("change", () => { template.creditLayout = fields.credit.value; queueRender(); });
+fields.up.addEventListener("click", () => moveBlock(-1));
+fields.down.addEventListener("click", () => moveBlock(1));
+fields.note.addEventListener("change", queueRender);
+
+bindControls(fields.text, "text", NUMERIC_TEXT, () => template.typography[activeTextBlock]);
+bindControls(fields.paper, "canvas", NUMERIC_CANVAS, () => template.canvas);
+for (const button of fields.alignment) {
+  button.addEventListener("click", () => {
+    template.typography[activeTextBlock].alignment = button.dataset.align;
+    button.parentElement.querySelector('[aria-pressed="true"]')?.setAttribute("aria-pressed", "false");
+    button.setAttribute("aria-pressed", "true");
+    queueRender();
+  });
+}
+for (const button of fields.samples) {
+  button.addEventListener("click", () => {
+    sample = button.dataset.sample;
+    for (const item of fields.samples) item.setAttribute("aria-pressed", String(item === button));
+    byID("stage").scrollTop = 0;
+    queueRender();
+  });
+}
+fields.tabs.forEach((tab, index) => {
+  tab.addEventListener("click", () => showPanel(tab.dataset.tab));
+  tab.addEventListener("keydown", event => {
+    const keys = ["ArrowLeft", "ArrowRight", "Home", "End"];
+    if (!keys.includes(event.key)) return;
+    event.preventDefault();
+    const last = fields.tabs.length - 1;
+    const target = event.key === "Home" ? 0 : event.key === "End" ? last
+      : (index + (event.key === "ArrowLeft" ? -1 : 1) + fields.tabs.length) % fields.tabs.length;
+    showPanel(fields.tabs[target].dataset.tab, true);
+  });
+});
+
+chooseFile("open-template", fields.templateFile, ([file]) => withFiles("正在读取模板…", () => openTemplate(file)));
+chooseFile("choose-image", fields.imageFile, ([file]) => withFiles("正在读取背景图…", async () => {
+  resources.background = await loadBackground(file);
+  syncImageFields();
+  queueRender();
+  notice("已导入背景图。");
+}));
+chooseFile("choose-font", fields.fontFile, ([file]) => withFiles("正在读取字体…", async () => {
+  if (resources.fonts.size >= LIMITS.fonts) throw new Error("每份模板最多可添加 8 个自定义字体，请先移除一个字体。");
+  const kind = activeTextBlock;
+  const font = await loadFont(file);
+  const key = "font-" + crypto.randomUUID();
+  resources.fonts.set(key, font);
+  template.typography[kind].family = key;
+  syncTextFields();
+  queueRender();
+  notice("字体已应用于" + BLOCKS[kind].label + "。");
+}));
+chooseFile("choose-license", fields.licenseFile, files => {
+  const added = files.filter(file => file.size && ["txt", "md"].includes(fileExtension(file.name)));
+  if (!added.length) {
+    notice("请选择 TXT 或 Markdown 许可文件。", true);
+    return;
+  }
+  resources.licenses.push(...added);
+  syncLicenseList();
+});
+byID("remove-image").addEventListener("click", () => {
+  resources.background = null;
+  syncImageFields();
+  queueRender();
+  byID("choose-image").focus();
+});
+byID("remove-font").addEventListener("click", () => {
+  const id = template.typography[activeTextBlock].family;
+  const font = resources.fonts.get(id);
+  if (!font) return;
+  document.fonts.delete(font.face);
+  resources.fonts.delete(id);
+  for (const kind of TEXT_BLOCKS) {
+    if (template.typography[kind].family === id) template.typography[kind].family = defaultTextStyle(kind).family;
+  }
+  syncTextFields();
+  queueRender();
+  fields.family.focus();
+});
+fields.export.addEventListener("click", () => withFiles("正在打包模板…", exportTemplate));
+
+syncTemplate();
+document.fonts.ready.then(queueRender);

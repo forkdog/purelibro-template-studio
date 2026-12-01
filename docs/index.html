@@ -1,0 +1,166 @@
+<!doctype html>
+<html lang="zh-Hans">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="为 PureLibro 制作书摘模板，调整字形、排版和背景，并导出可导入的模板文件。">
+  <meta name="theme-color" content="#f9faf7">
+  <title>书摘模板工作室 · PureLibro</title>
+  <link rel="stylesheet" href="./studio.css">
+  <script type="module" src="./src/studio.mjs"></script>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <span class="brand-mark" aria-hidden="true"><i></i><i></i></span>
+      <div class="brand-text">
+        <span>PureLibro</span>
+        <h1>书摘模板工作室</h1>
+      </div>
+    </div>
+    <div class="top-actions">
+      <button type="button" class="button" id="open-template"><span class="line-icon folder-icon" aria-hidden="true"></span>打开模板</button>
+      <button type="button" class="button primary" id="export-template"><span class="line-icon file-icon" aria-hidden="true"></span>导出模板</button>
+      <input type="file" id="template-file" accept=".purelibroexcerpt,.zip,application/zip" hidden>
+    </div>
+  </header>
+  <p id="status" class="status" role="status" aria-live="polite"></p>
+
+  <main class="workspace">
+    <aside class="outline" aria-label="模板与区块">
+      <section class="metadata">
+        <h2>模板信息</h2>
+        <label class="field"><span>模板名称</span><input id="template-name" type="text" autocomplete="off" required></label>
+        <label class="field"><span>作者</span><input id="template-author" type="text" autocomplete="off" placeholder="可选"></label>
+      </section>
+
+      <section class="blocks">
+        <div class="section-heading">
+          <h2>内容区块</h2>
+          <span class="block-actions" aria-label="调整所选区块的顺序">
+            <button type="button" class="text-button" id="move-up">上移</button>
+            <button type="button" class="text-button" id="move-down">下移</button>
+          </span>
+        </div>
+        <ol class="block-list" id="block-list"></ol>
+      </section>
+    </aside>
+
+    <section class="preview-panel" aria-labelledby="preview-title">
+      <div class="preview-bar">
+        <h2 id="preview-title">预览</h2>
+        <div class="preview-options">
+          <div class="segment" aria-label="示例书摘长度">
+            <button type="button" data-sample="short" aria-pressed="true">短摘录</button>
+            <button type="button" data-sample="long" aria-pressed="false">长摘录</button>
+          </div>
+          <label class="switch-label"><input class="switch" id="show-note" type="checkbox">预览笔记</label>
+        </div>
+      </div>
+      <div class="stage" id="stage" tabindex="0" aria-label="书摘预览画布">
+        <canvas id="preview" role="img" aria-label="书摘预览"></canvas>
+      </div>
+      <div class="preview-footer">
+        <span>示例摘录</span>
+        <output id="preview-size" aria-label="画布尺寸"></output>
+      </div>
+    </section>
+
+    <aside class="inspector" aria-label="模板设置">
+      <div class="inspector-tabs" role="tablist" aria-label="模板设置">
+        <button type="button" id="tab-type" role="tab" aria-controls="panel-type" aria-selected="true" data-tab="type">文字</button>
+        <button type="button" id="tab-layout" role="tab" aria-controls="panel-layout" aria-selected="false" data-tab="layout" tabindex="-1">排版</button>
+        <button type="button" id="tab-paper" role="tab" aria-controls="panel-paper" aria-selected="false" data-tab="paper" tabindex="-1">背景</button>
+      </div>
+
+      <div class="inspector-panel" id="panel-type" role="tabpanel" aria-labelledby="tab-type">
+        <label class="field">
+          <span>文字区块</span>
+          <select id="text-block"></select>
+        </label>
+        <label class="field">
+          <span>字体</span>
+          <select id="font-family" data-text="family"></select>
+        </label>
+        <div class="asset-actions">
+          <button type="button" class="button compact" id="choose-font">导入字体</button>
+          <button type="button" class="text-button" id="remove-font" hidden>移除字体</button>
+          <input type="file" id="font-file" accept=".ttf,.otf,font/ttf,font/otf" hidden>
+          <span class="asset-format" id="font-count">TTF / OTF</span>
+        </div>
+
+        <div class="fields-row">
+          <label class="field"><span>字号</span><input type="number" inputmode="decimal" data-text="size"></label>
+          <label class="field"><span>字重</span><select data-text="weight"><option value="400">常规</option><option value="500">中等</option><option value="700">粗体</option></select></label>
+        </div>
+        <div class="fields-row fields-middle">
+          <label class="field"><span>文字色</span><span class="color-control"><input type="color" data-text="color"><output data-color-for="text-color"></output></span></label>
+          <label class="switch-label italic-toggle"><input class="switch" type="checkbox" data-text="italic">斜体</label>
+        </div>
+        <fieldset class="alignment">
+          <legend>对齐</legend>
+          <div class="segment">
+            <button type="button" data-align="left" aria-pressed="true">靠左</button>
+            <button type="button" data-align="center" aria-pressed="false">居中</button>
+            <button type="button" data-align="right" aria-pressed="false">靠右</button>
+            <button type="button" data-align="justify" aria-pressed="false">两端</button>
+          </div>
+        </fieldset>
+        <div class="fields-row typography-spacing">
+          <label class="field"><span>行高倍数</span><input type="number" inputmode="decimal" data-text="lineHeight"></label>
+          <label class="field"><span>字间距</span><input type="number" inputmode="decimal" data-text="letterSpacing"></label>
+          <label class="field"><span>段间距</span><input type="number" inputmode="decimal" data-text="paragraphSpacing"></label>
+          <label class="field"><span>首行缩进（字）</span><input type="number" inputmode="decimal" data-text="indent"></label>
+        </div>
+        <details class="license-panel">
+          <summary>素材许可文件<span id="license-count"></span></summary>
+          <div class="license-content">
+            <ul id="license-list" aria-label="已附带的许可文件"></ul>
+            <button type="button" class="button compact" id="choose-license">附带文件</button>
+            <input type="file" id="license-file" accept=".txt,.md,text/plain,text/markdown" multiple hidden>
+          </div>
+        </details>
+      </div>
+
+      <div class="inspector-panel" id="panel-layout" role="tabpanel" aria-labelledby="tab-layout" hidden>
+        <h2>画布与留白</h2>
+        <label class="field"><span>画布宽度</span><input type="number" inputmode="decimal" data-canvas="width"></label>
+        <div class="fields-row">
+          <label class="field"><span>左右留白</span><input type="number" inputmode="decimal" data-canvas="paddingX"></label>
+          <label class="field"><span>上下留白</span><input type="number" inputmode="decimal" data-canvas="paddingY"></label>
+        </div>
+        <label class="field"><span>区块间距</span><input type="number" inputmode="decimal" data-canvas="blockSpacing"></label>
+        <label class="field">
+          <span>书名与作者</span>
+          <select id="credit-layout"><option value="inline">并排</option><option value="stacked">分行</option></select>
+        </label>
+      </div>
+
+      <div class="inspector-panel" id="panel-paper" role="tabpanel" aria-labelledby="tab-paper" hidden>
+        <h2>纸张与背景</h2>
+        <div class="fields-row">
+          <label class="field"><span>底色</span><span class="color-control"><input type="color" data-canvas="background"><output data-color-for="background"></output></span></label>
+          <label class="field"><span>装饰色</span><span class="color-control"><input type="color" data-canvas="accent"><output data-color-for="accent"></output></span></label>
+        </div>
+        <div class="fields-row fields-middle">
+          <label class="field"><span>纸纹</span><select data-canvas="texture"><option value="plain">无纸纹</option><option value="ruled">横线</option><option value="grid">方格</option></select></label>
+          <label class="switch-label italic-toggle"><input class="switch" type="checkbox" data-canvas="frame">边框</label>
+        </div>
+        <div class="paper-upload">
+          <button type="button" class="upload-button" id="choose-image">
+            <span class="line-icon image-icon" aria-hidden="true"></span>
+            <span><strong id="image-action">导入背景图</strong><small id="image-name">PNG / JPG / WebP</small></span>
+          </button>
+          <button type="button" class="text-button" id="remove-image" hidden>移除背景图</button>
+          <input type="file" id="image-file" accept=".png,.jpg,.jpeg,.webp,image/png,image/jpeg,image/webp" hidden>
+        </div>
+        <div class="image-settings" id="image-settings" hidden>
+          <label class="field"><span>铺设方式</span><select data-canvas="imageMode"><option value="cover">填满</option><option value="width">按宽度</option><option value="tile">平铺</option></select></label>
+          <label class="field range-field"><span>图片不透明度 <output id="image-opacity"></output></span><input type="range" data-canvas="imageOpacity" aria-label="图片不透明度"></label>
+        </div>
+      </div>
+    </aside>
+  </main>
+  <noscript><p class="noscript">请启用 JavaScript 后使用模板工作室。</p></noscript>
+</body>
+</html>
