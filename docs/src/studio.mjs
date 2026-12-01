@@ -5,6 +5,7 @@ import {
 import { checkBackground, checkFont, readPackage, writePackage } from "./archive.mjs";
 import { PAPER_PRESETS, fetchPaperPreset, identifyPaperPreset } from "./paper-presets.mjs";
 import { renderCard, thumbnailFor } from "./preview.mjs";
+import { styleForTheme, TEMPLATE_THEMES } from "./themes.mjs";
 
 const byID = id => document.getElementById(id);
 const all = selector => Array.from(document.querySelectorAll(selector));
@@ -17,6 +18,7 @@ const fields = {
   preview: byID("preview"), previewSize: byID("preview-size"), note: byID("show-note"),
   tabs: all("[data-tab]"), samples: all("[data-sample]"), alignment: all("[data-align]"),
   status: byID("status"), open: byID("open-template"), export: byID("export-template"),
+  chooseTheme: byID("choose-theme"), themeDialog: byID("theme-dialog"), themeGrid: byID("theme-grid"),
   templateFile: byID("template-file"), fontFile: byID("font-file"), imageFile: byID("image-file"),
   licenseFile: byID("license-file")
 };
@@ -294,6 +296,22 @@ async function loadBackground(file) {
   }
 }
 
+const paperBackgrounds = new Map();
+
+function loadPaperBackground(filename) {
+  if (!paperBackgrounds.has(filename)) {
+    const background = fetchPaperPreset(filename)
+      .then(loadBackground)
+      .then(image => ({ ...image, preset: filename }))
+      .catch(error => {
+        paperBackgrounds.delete(filename);
+        throw error;
+      });
+    paperBackgrounds.set(filename, background);
+  }
+  return paperBackgrounds.get(filename);
+}
+
 async function loadFont(file) {
   checkFont(file);
   const family = "PureLibroStudioFont" + ++nextFace;
@@ -334,7 +352,8 @@ async function runArchive(action, input) {
 async function withFiles(message, work) {
   if (busy) return;
   busy = true;
-  const controls = [fields.open, fields.export, fields.texture, byID("choose-font"), byID("choose-image"), byID("choose-license"), byID("remove-font"), byID("remove-image")];
+  const controls = [fields.open, fields.export, fields.chooseTheme, fields.texture, byID("choose-font"),
+                    byID("choose-image"), byID("choose-license"), byID("remove-font"), byID("remove-image")];
   controls.forEach(control => { control.disabled = true; });
   notice(message);
   try {
@@ -352,8 +371,7 @@ async function changeTexture() {
   const preset = PAPER_PRESETS.get(value);
   if (preset) {
     await withFiles("正在加载纸纹…", async () => {
-      const image = await loadBackground(await fetchPaperPreset(value));
-      resources.background = { ...image, preset: value };
+      resources.background = await loadPaperBackground(value);
       template.canvas.texture = "plain";
       template.canvas.imageMode = "tile";
       fields.imageMode.value = "tile";
@@ -365,6 +383,54 @@ async function changeTexture() {
   }
   syncImageFields();
   queueRender();
+}
+
+function showThemes() {
+  const cards = TEMPLATE_THEMES.map(theme => {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "theme-card";
+    const preview = document.createElement("span");
+    preview.className = "theme-preview";
+    preview.setAttribute("aria-hidden", "true");
+    const label = document.createElement("span");
+    label.className = "theme-label";
+    label.textContent = theme.name;
+    button.append(preview, label);
+    button.addEventListener("click", () => applyTheme(theme));
+
+    const style = styleForTheme(theme);
+    const render = background => {
+      const canvas = document.createElement("canvas");
+      renderCard(canvas, style, { background, fonts: new Map() }, { thumbnail: true });
+      preview.replaceChildren(canvas);
+    };
+    if (theme.paper) {
+      preview.textContent = "正在载入预览…";
+      loadPaperBackground(theme.paper).then(render).catch(() => { preview.textContent = "预览暂不可用"; });
+    } else {
+      render(null);
+    }
+    return button;
+  });
+  fields.themeGrid.replaceChildren(...cards);
+  fields.themeDialog.showModal();
+}
+
+function applyTheme(theme) {
+  fields.themeDialog.close();
+  withFiles("正在套用主题…", async () => {
+    const background = theme.paper ? await loadPaperBackground(theme.paper) : null;
+    Object.assign(template, styleForTheme(theme));
+    resources.background = background;
+    syncTemplate();
+    const stage = byID("stage");
+    stage.scrollTop = 0;
+    stage.focus({ preventScroll: true });
+    const previewTitle = byID("preview-title");
+    if (previewTitle.getBoundingClientRect().bottom < 0) previewTitle.scrollIntoView({ block: "start" });
+    notice("已套用「" + theme.name + "」。");
+  });
 }
 
 async function openTemplate(file) {
@@ -420,6 +486,7 @@ async function exportTemplate() {
 
 for (const kind of TEXT_BLOCKS) fields.textBlock.append(option(BLOCKS[kind].label, kind));
 for (const [filename, { label }] of PAPER_PRESETS) byID("paper-presets").append(option(label, filename));
+fields.chooseTheme.addEventListener("click", showThemes);
 fields.texture.addEventListener("change", changeTexture);
 fields.textBlock.addEventListener("change", () => chooseBlock(fields.textBlock.value));
 fields.name.addEventListener("input", () => { template.name = fields.name.value; });
@@ -462,7 +529,12 @@ fields.tabs.forEach((tab, index) => {
 
 chooseFile("open-template", fields.templateFile, ([file]) => withFiles("正在读取模板…", () => openTemplate(file)));
 chooseFile("choose-image", fields.imageFile, ([file]) => withFiles("正在读取背景图…", async () => {
-  resources.background = await loadBackground(file);
+  const background = await loadBackground(file);
+  if (!resources.background || resources.background.preset) {
+    template.canvas.imageMode = "width";
+    fields.imageMode.value = "width";
+  }
+  resources.background = background;
   syncImageFields();
   queueRender();
   notice("已导入背景图。");

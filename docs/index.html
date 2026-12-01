@@ -6,8 +6,8 @@
   <meta name="description" content="为 PureLibro 制作书摘模板，调整字形、排版和背景，并导出可导入的模板文件。">
   <meta name="theme-color" content="#f9faf7">
   <title>书摘模板制作 · PureLibro</title>
-  <link rel="stylesheet" href="./studio.css?v=2f5891b218c5">
-  <script type="module" src="./src/studio.mjs"></script>
+  <link rel="stylesheet" href="./studio.css?v=fea75a2989a2">
+  <script type="module" src="./src/studio.mjs?v=1057d676d5e7"></script>
 </head>
 <body>
   <header class="topbar">
@@ -29,7 +29,10 @@
   <main class="workspace">
     <aside class="outline" aria-label="模板与区块">
       <section class="metadata">
-        <h2>模板信息</h2>
+        <div class="metadata-heading">
+          <h2>模板信息</h2>
+          <button type="button" class="button compact" id="choose-theme" aria-haspopup="dialog">选择主题</button>
+        </div>
         <label class="field"><span>模板名称</span><input id="template-name" type="text" autocomplete="off" required></label>
         <label class="field"><span>作者</span><input id="template-author" type="text" autocomplete="off" placeholder="可选"></label>
       </section>
@@ -176,12 +179,22 @@
           <input type="file" id="image-file" accept=".png,.jpg,.jpeg,.webp,image/png,image/jpeg,image/webp" hidden>
         </div>
         <div class="image-settings" id="image-settings" hidden>
-          <label class="field"><span>铺设方式</span><select id="image-mode" data-canvas="imageMode"><option value="cover">填满</option><option value="width">按宽度</option><option value="tile">平铺</option></select></label>
+          <label class="field"><span>铺设方式</span><select id="image-mode" data-canvas="imageMode"><option value="cover">填满（随高度裁切）</option><option value="width">按宽度（从顶部铺放）</option><option value="tile">平铺</option></select></label>
           <label class="field range-field"><span>图片不透明度 <output id="image-opacity"></output></span><input type="range" data-canvas="imageOpacity" aria-label="图片不透明度"></label>
         </div>
       </div>
     </aside>
   </main>
+  <dialog class="theme-dialog" id="theme-dialog" aria-labelledby="theme-title" aria-describedby="theme-description">
+    <div class="theme-dialog-header">
+      <div>
+        <h2 id="theme-title">书摘主题</h2>
+        <p id="theme-description">点选主题会同时调整当前模板的字体、排版和背景。</p>
+      </div>
+      <form method="dialog"><button class="button compact" autofocus>关闭</button></form>
+    </div>
+    <div class="theme-grid" id="theme-grid"></div>
+  </dialog>
   <noscript><p class="noscript">请启用 JavaScript 后制作模板。</p></noscript>
 </body>
 </html>
