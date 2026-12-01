@@ -89,10 +89,7 @@
           <span class="asset-format" id="font-count">TTF / OTF</span>
         </div>
 
-        <div class="fields-row">
-          <label class="field"><span>字号</span><input type="number" inputmode="decimal" data-text="size"></label>
-          <label class="field"><span>字重</span><select data-text="weight"><option value="400">常规</option><option value="500">中等</option><option value="700">粗体</option></select></label>
-        </div>
+        <label class="field"><span>字重</span><select data-text="weight"><option value="400">常规</option><option value="500">中等</option><option value="700">粗体</option></select></label>
         <div class="fields-row fields-middle">
           <label class="field"><span>文字色</span><span class="color-control"><input type="color" data-text="color"><output data-color-for="text-color"></output></span></label>
           <label class="switch-label italic-toggle"><input class="switch" type="checkbox" data-text="italic">斜体</label>
@@ -106,11 +103,27 @@
             <button type="button" data-align="justify" aria-pressed="false">两端</button>
           </div>
         </fieldset>
-        <div class="fields-row typography-spacing">
-          <label class="field"><span>行高倍数</span><input type="number" inputmode="decimal" data-text="lineHeight"></label>
-          <label class="field"><span>字间距</span><input type="number" inputmode="decimal" data-text="letterSpacing"></label>
-          <label class="field"><span>段间距</span><input type="number" inputmode="decimal" data-text="paragraphSpacing"></label>
-          <label class="field"><span>首行缩进（字）</span><input type="number" inputmode="decimal" data-text="indent"></label>
+        <div class="typography-sliders">
+          <div class="field range-field">
+            <span><label for="text-size">字号</label><output for="text-size" aria-hidden="true"></output></span>
+            <input type="range" id="text-size" data-text="size">
+          </div>
+          <div class="field range-field">
+            <span><label for="text-line-height">行高倍数</label><output for="text-line-height" aria-hidden="true"></output></span>
+            <input type="range" id="text-line-height" data-text="lineHeight">
+          </div>
+          <div class="field range-field">
+            <span><label for="text-letter-spacing">字间距</label><output for="text-letter-spacing" aria-hidden="true"></output></span>
+            <input type="range" id="text-letter-spacing" data-text="letterSpacing">
+          </div>
+          <div class="field range-field">
+            <span><label for="text-paragraph-spacing">段间距</label><output for="text-paragraph-spacing" aria-hidden="true"></output></span>
+            <input type="range" id="text-paragraph-spacing" data-text="paragraphSpacing">
+          </div>
+          <div class="field range-field">
+            <span><label for="text-indent">首行缩进（字）</label><output for="text-indent" aria-hidden="true"></output></span>
+            <input type="range" id="text-indent" data-text="indent">
+          </div>
         </div>
         <details class="license-panel">
           <summary>素材许可文件<span id="license-count"></span></summary>

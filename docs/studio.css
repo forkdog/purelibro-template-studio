@@ -237,6 +237,9 @@ input[type="color"]::-moz-color-swatch { border: 1px solid #22312433; border-rad
 .alignment { margin: 0; min-width: 0; border: 0; padding: 0; }
 .alignment legend { margin-bottom: 6px; }
 .alignment .segment button { flex: 1; padding-inline: 4px; }
+.typography-sliders { display: grid; gap: 10px; }
+.typography-sliders .range-field { gap: 2px; }
+.typography-sliders input[type="range"] { min-height: 28px; margin: 0; }
 .asset-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 7px; margin-top: -7px; }
 .asset-format { margin-left: auto; color: var(--muted); font-size: .8125rem; }
 .license-panel { border-top: 1px solid var(--line); padding-top: 12px; }
@@ -270,8 +273,8 @@ input[type="color"]::-moz-color-swatch { border: 1px solid #22312433; border-rad
 .upload-button small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: .8125rem; color: var(--muted); }
 .paper-upload > .text-button { justify-self: end; }
 .image-settings { display: grid; gap: 13px; }
-.range-field span { display: flex; gap: 12px; align-items: baseline; justify-content: space-between; }
-.range-field output { color: var(--muted); font-size: .8125rem; }
+.range-field > span { display: flex; gap: 12px; align-items: baseline; justify-content: space-between; }
+.range-field output { color: var(--muted); font-size: .8125rem; font-variant-numeric: tabular-nums; }
 input[type="range"] { margin: 4px 0 0; width: 100%; accent-color: var(--accent); cursor: pointer; }
 
 .status {

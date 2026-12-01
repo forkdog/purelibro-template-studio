@@ -136,10 +136,21 @@ function moveBlock(delta) {
   queueRender();
 }
 
+function syncFieldReadout(input, value) {
+  if (input.type === "range") {
+    const text = input.dataset.canvas === "imageOpacity" ? value + "%" : String(value);
+    input.parentElement.querySelector("output").value = text;
+    input.setAttribute("aria-valuetext", text);
+  } else if (input.type === "color") {
+    input.nextElementSibling.value = value.toUpperCase();
+  }
+}
+
 function syncField(input, value) {
   if (input.type === "checkbox") input.checked = value;
   else input.value = input.type === "color" ? value.toLowerCase() : value;
-  if (input.type === "color") input.nextElementSibling.value = value.toUpperCase();
+  // Imported values can fall between the slider's steps.
+  syncFieldReadout(input, value);
 }
 
 function syncTextFields() {
@@ -168,7 +179,6 @@ function syncImageFields() {
   byID("image-name").title = image ? image.file.name : "";
   byID("remove-image").hidden = !image;
   byID("image-settings").hidden = !image;
-  byID("image-opacity").value = template.canvas.imageOpacity + "%";
 }
 
 function syncLicenseList() {
@@ -230,8 +240,7 @@ function bindControls(inputs, attribute, ranges, getState) {
         state.paddingX = Math.min(state.paddingX, Number(padding.max));
         padding.value = state.paddingX;
       }
-      if (key === "imageOpacity") byID("image-opacity").value = state[key] + "%";
-      if (input.type === "color") input.nextElementSibling.value = state[key].toUpperCase();
+      syncFieldReadout(input, state[key]);
       if (key === "family") byID("remove-font").hidden = !resources.fonts.has(state.family);
       queueRender();
     });
