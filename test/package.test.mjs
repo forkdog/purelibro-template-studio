@@ -74,10 +74,17 @@ test("restores bundled paper presets as v1 background images", async () => {
 });
 
 test("round-trips every theme using the v1 canvas, typography and background", async () => {
-  const styles = new Set();
+  const layouts = new Set();
+  const blockOrders = new Set();
   for (const theme of TEMPLATE_THEMES) {
     const style = styleForTheme(theme);
-    styles.add(JSON.stringify(style));
+    const blockOrder = style.blocks.filter(block => block.enabled).map(block => block.type).join(",");
+    const { width, paddingX, paddingY, blockSpacing } = style.canvas;
+    layouts.add(JSON.stringify({
+      width, paddingX, paddingY, blockSpacing, blockOrder, creditLayout: style.creditLayout,
+      excerptAlignment: style.typography.excerpt.alignment
+    }));
+    blockOrders.add(blockOrder);
     const draft = { ...newTemplate(), ...style, name: theme.name };
     let background = null;
     if (theme.paper) {
@@ -91,7 +98,8 @@ test("round-trips every theme using the v1 canvas, typography and background", a
     assert.equal(restored.background?.name, theme.paper);
     if (background) assert.equal(restored.template.canvas.imageMode, "tile");
   }
-  assert.equal(styles.size, TEMPLATE_THEMES.length);
+  assert.equal(layouts.size, TEMPLATE_THEMES.length);
+  assert.ok(blockOrders.size >= 5);
 });
 
 test("opens a minimal v1 manifest with native defaults", async () => {

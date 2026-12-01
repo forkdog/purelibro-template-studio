@@ -231,9 +231,9 @@ export function renderCard(canvas, template, resources, { sample = "short", incl
   return { width, height };
 }
 
-export async function thumbnailFor(template, resources) {
+export async function thumbnailFor(template, resources, includesNote) {
   const canvas = document.createElement("canvas");
-  renderCard(canvas, template, resources, { thumbnail: true });
+  renderCard(canvas, template, resources, { thumbnail: true, includesNote });
   return new Promise((resolve, reject) => {
     canvas.toBlob(blob => blob ? resolve(blob) : reject(new Error("无法生成模板预览图。")), "image/png");
   });

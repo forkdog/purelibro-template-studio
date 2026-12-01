@@ -4,8 +4,8 @@ import {
 } from "./manifest.mjs";
 import { checkBackground, checkFont, readPackage, writePackage } from "./archive.mjs";
 import { PAPER_PRESETS, fetchPaperPreset, identifyPaperPreset } from "./paper-presets.mjs";
-import { renderCard, thumbnailFor } from "./preview.mjs";
-import { styleForTheme, TEMPLATE_THEMES } from "./themes.mjs";
+import { renderCard, thumbnailFor } from "./preview.mjs?v=4becc0c5a63c";
+import { styleForTheme, TEMPLATE_THEMES } from "./themes.mjs?v=60500f7b431a";
 
 const byID = id => document.getElementById(id);
 const all = selector => Array.from(document.querySelectorAll(selector));
@@ -396,13 +396,16 @@ function showThemes() {
     const label = document.createElement("span");
     label.className = "theme-label";
     label.textContent = theme.name;
-    button.append(preview, label);
+    const caption = document.createElement("span");
+    caption.className = "theme-caption";
+    caption.textContent = theme.caption;
+    button.append(preview, label, caption);
     button.addEventListener("click", () => applyTheme(theme));
 
     const style = styleForTheme(theme);
     const render = background => {
       const canvas = document.createElement("canvas");
-      renderCard(canvas, style, { background, fonts: new Map() }, { thumbnail: true });
+      renderCard(canvas, style, { background, fonts: new Map() }, { thumbnail: true, includesNote: theme.previewNote });
       preview.replaceChildren(canvas);
     };
     if (theme.paper) {
@@ -423,6 +426,7 @@ function applyTheme(theme) {
     const background = theme.paper ? await loadPaperBackground(theme.paper) : null;
     Object.assign(template, styleForTheme(theme));
     resources.background = background;
+    fields.note.checked = theme.previewNote ?? false;
     syncTemplate();
     const stage = byID("stage");
     stage.scrollTop = 0;
@@ -465,7 +469,7 @@ async function exportTemplate() {
     fonts: new Map(resources.fonts),
     licenses: resources.licenses.slice()
   };
-  const preview = await thumbnailFor(snapshot, snapshotResources);
+  const preview = await thumbnailFor(snapshot, snapshotResources, fields.note.checked);
   const bytes = await runArchive("export", {
     template: snapshot,
     background: snapshotResources.background?.file,
