@@ -1,5 +1,7 @@
 export const TEMPLATE_TYPE = "purelibro.excerpt-template";
 export const TEMPLATE_VERSION = 1;
+export const TEMPLATE_HEADER_VERSION = 2;
+export const HEADERS = Object.freeze({ vertical: "bookCredit", photo: "bookCredit", calendar: "date" });
 export const MiB = 1024 * 1024;
 export const LIMITS = Object.freeze({
   manifest: 64 * 1024,
@@ -250,7 +252,12 @@ function normalizeBlocks(source) {
 export function normalizeTemplate(raw) {
   const source = object(raw, "模板");
   if (source.type !== TEMPLATE_TYPE) throw new Error("请选择一个 PureLibro 书摘模板。");
-  if (source.version !== TEMPLATE_VERSION) throw new Error("这份模板使用了制作页暂不支持的格式版本。");
+  if (![TEMPLATE_VERSION, TEMPLATE_HEADER_VERSION].includes(source.version)) {
+    throw new Error("这份模板使用了制作页暂不支持的格式版本。");
+  }
+  const header = source.version === TEMPLATE_HEADER_VERSION
+    ? choice(source.header, Object.keys(HEADERS), "页眉") : undefined;
+  if (!header && source.header != null) throw new Error("此模板需要新版格式才能使用页眉。");
   const assets = normalizeAssets(source.assets);
   const rawStyles = object(source.typography ?? {}, "文字样式");
   if (Object.keys(rawStyles).some(key => !TEXT_BLOCKS.includes(key))) throw new Error("模板包含未知的文字区块。");
@@ -260,7 +267,8 @@ export function normalizeTemplate(raw) {
   ]));
   return {
     type: TEMPLATE_TYPE,
-    version: TEMPLATE_VERSION,
+    version: source.version,
+    ...(header ? { header } : {}),
     id: boundedID(source.id, 128, "模板标识"),
     name: templateName(source.name),
     author: templateAuthor(source.author ?? ""),

@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
 import { readPackage, writePackage } from "../docs/src/archive.mjs";
-import { newTemplate, normalizeTemplate, TEMPLATE_TYPE } from "../docs/src/manifest.mjs";
+import { newTemplate, normalizeTemplate, TEMPLATE_HEADER_VERSION, TEMPLATE_TYPE } from "../docs/src/manifest.mjs";
 import { identifyPaperPreset, PAPER_PRESETS } from "../docs/src/paper-presets.mjs";
 import { styleForTheme, TEMPLATE_THEMES } from "../docs/src/themes.mjs";
 import { unzipSync, zipSync } from "../docs/vendor/fflate.mjs";
@@ -73,7 +73,7 @@ test("restores bundled paper presets as v1 background images", async () => {
   assert.equal(await identifyPaperPreset(custom), null);
 });
 
-test("round-trips every theme using the v1 canvas, typography and background", async () => {
+test("round-trips every theme including its header, canvas, typography and background", async () => {
   const layouts = new Set();
   const blockOrders = new Set();
   for (const theme of TEMPLATE_THEMES) {
@@ -81,25 +81,39 @@ test("round-trips every theme using the v1 canvas, typography and background", a
     const blockOrder = style.blocks.filter(block => block.enabled).map(block => block.type).join(",");
     const { width, paddingX, paddingY, blockSpacing } = style.canvas;
     layouts.add(JSON.stringify({
-      width, paddingX, paddingY, blockSpacing, blockOrder, creditLayout: style.creditLayout,
+      header: style.header, width, paddingX, paddingY, blockSpacing, blockOrder, creditLayout: style.creditLayout,
       excerptAlignment: style.typography.excerpt.alignment
     }));
     blockOrders.add(blockOrder);
     const draft = { ...newTemplate(), ...style, name: theme.name };
     let background = null;
-    if (theme.paper) {
-      assert.ok(PAPER_PRESETS.has(theme.paper));
-      const bytes = await readFile(new URL("../docs/assets/paper/" + theme.paper, import.meta.url));
-      background = new File([bytes], theme.paper, { type: "image/png" });
+    const filename = theme.image ?? theme.paper;
+    if (filename) {
+      const path = theme.image ? "themes/" : "paper/";
+      const bytes = await readFile(new URL("../docs/assets/" + path + filename, import.meta.url));
+      background = new File([bytes], filename, { type: theme.image ? "image/jpeg" : "image/png" });
     }
     const bytes = await writePackage({ ...packageData(draft), background });
     const restored = await readPackage(new File([bytes], theme.name + ".purelibroexcerpt"));
     assert.deepEqual(restored.template, draft);
-    assert.equal(restored.background?.name, theme.paper);
-    if (background) assert.equal(restored.template.canvas.imageMode, "tile");
+    assert.equal(restored.background?.name, filename);
+    if (theme.paper) {
+      assert.equal(await identifyPaperPreset(restored.background), theme.paper);
+      assert.equal(restored.template.canvas.imageMode, "tile");
+    }
   }
   assert.equal(layouts.size, TEMPLATE_THEMES.length);
   assert.ok(blockOrders.size >= 5);
+});
+
+test("requires a recognized header in v2 and keeps regular layouts in v1", () => {
+  const draft = newTemplate();
+  const current = { ...draft, version: TEMPLATE_HEADER_VERSION };
+  assert.equal(normalizeTemplate({ ...current, header: "photo" }).header, "photo");
+  assert.throws(() => normalizeTemplate(current), /页眉/);
+  assert.throws(() => normalizeTemplate({ ...current, header: "unrecognized" }), /页眉/);
+  assert.throws(() => normalizeTemplate({ ...draft, header: "vertical" }), /新版格式/);
+  assert.equal(normalizeTemplate(draft).version, 1);
 });
 
 test("opens a minimal v1 manifest with native defaults", async () => {

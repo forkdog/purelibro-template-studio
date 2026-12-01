@@ -7,7 +7,7 @@
   <meta name="theme-color" content="#f9faf7">
   <title>书摘模板制作 · PureLibro</title>
   <link rel="stylesheet" href="./studio.css?v=853f94e02f48">
-  <script type="module" src="./src/studio.mjs?v=d16b5c7507e6"></script>
+  <script type="module" src="./src/studio.mjs?v=71f84f262e97"></script>
 </head>
 <body>
   <header class="topbar">
@@ -97,7 +97,7 @@
           <label class="field"><span>文字色</span><span class="color-control"><input type="color" data-text="color"><output data-color-for="text-color"></output></span></label>
           <label class="switch-label italic-toggle"><input class="switch" type="checkbox" data-text="italic">斜体</label>
         </div>
-        <fieldset class="alignment">
+        <fieldset class="alignment" id="text-alignment">
           <legend>对齐</legend>
           <div class="segment">
             <button type="button" data-align="left" aria-pressed="true">靠左</button>
@@ -140,6 +140,13 @@
 
       <div class="inspector-panel" id="panel-layout" role="tabpanel" aria-labelledby="tab-layout" hidden>
         <h2>画布与留白</h2>
+        <label class="field">
+          <span>页眉结构</span>
+          <select id="header-layout">
+            <option value="">常规区块</option><option value="vertical">竖排题签</option>
+            <option value="photo">照片封页</option><option value="calendar">一页日历</option>
+          </select>
+        </label>
         <label class="field"><span>画布宽度</span><input type="number" inputmode="decimal" data-canvas="width"></label>
         <div class="fields-row">
           <label class="field"><span>左右留白</span><input type="number" inputmode="decimal" data-canvas="paddingX"></label>
@@ -156,7 +163,7 @@
         <h2>纸张与背景</h2>
         <div class="fields-row">
           <label class="field"><span>底色</span><span class="color-control"><input type="color" data-canvas="background"><output data-color-for="background"></output></span></label>
-          <label class="field"><span>装饰色</span><span class="color-control"><input type="color" data-canvas="accent"><output data-color-for="accent"></output></span></label>
+          <label class="field"><span id="accent-label">装饰色</span><span class="color-control"><input type="color" data-canvas="accent"><output data-color-for="accent"></output></span></label>
         </div>
         <div class="fields-row fields-middle">
           <label class="field">
@@ -179,7 +186,7 @@
           <input type="file" id="image-file" accept=".png,.jpg,.jpeg,.webp,image/png,image/jpeg,image/webp" hidden>
         </div>
         <div class="image-settings" id="image-settings" hidden>
-          <label class="field"><span>铺设方式</span><select id="image-mode" data-canvas="imageMode"><option value="cover">填满（随高度裁切）</option><option value="width">按宽度（从顶部铺放）</option><option value="tile">平铺</option></select></label>
+          <label class="field" id="image-placement"><span>铺设方式</span><select id="image-mode" data-canvas="imageMode"><option value="cover">填满（随高度裁切）</option><option value="width">按宽度（从顶部铺放）</option><option value="tile">平铺</option></select></label>
           <label class="field range-field"><span>图片不透明度 <output id="image-opacity"></output></span><input type="range" data-canvas="imageOpacity" aria-label="图片不透明度"></label>
         </div>
       </div>
@@ -189,7 +196,7 @@
     <div class="theme-dialog-header">
       <div>
         <h2 id="theme-title">书摘主题</h2>
-        <p id="theme-description">按画幅和内容布局选择，套用后可以继续编辑。</p>
+        <p id="theme-description">题签、照片封页和日历需使用支持新版书摘模板的 PureLibro 导入。</p>
       </div>
       <form method="dialog"><button class="button compact" autofocus>关闭</button></form>
     </div>

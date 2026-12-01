@@ -9,7 +9,7 @@
 1. 给模板命名。按区块设置字体、字号、对齐、行高、字间距和段间距，可导入 TTF 或 OTF 字体。
 2. 选择区块显隐和顺序，调整画布、留白、背景图、透明度和铺设方式。用长、短示例摘录检查效果。
 3. 点击「导出模板」下载 `.purelibroexcerpt` 文件。打开 PureLibro 的书摘分享页面，点「书摘模板」和「导入」，再选取文件并确认加入。
-4. 在制作页点「打开模板」，可以打开 v1 的 `.purelibroexcerpt` 或 ZIP 文件继续编辑。
+4. 在制作页点「打开模板」，可以重新编辑 `.purelibroexcerpt` 或 ZIP 文件。
 
 制作页使用示例内容预览。PureLibro 套用模板时会填入读者选中的实际书摘。浏览器和 iOS 上可用的字体以及文字换行可能不同。
 
@@ -27,6 +27,8 @@ python3 -m http.server 8080 --directory docs
 node --test
 ```
 
-GitHub Pages 从 `main` 分支的 `/docs` 发布。导出的 v1 ZIP 包含根目录 `manifest.json`、选用的素材，以及用于模板图库的 PNG 预览。作者还可以随包附带素材许可文件。
+GitHub Pages 从 `main` 分支的 `/docs` 发布。模板包包含根目录 `manifest.json`、选用的素材和用于模板图库的 PNG 预览。作者还可以随包附带素材许可文件。
+
+常规版式导出为 v1。页眉版式导出为 v2，需要支持新版模板的 PureLibro。v2 的 `header` 可取 `vertical`、`photo` 或 `calendar`，分别从书名和作者或摘录日期生成页眉。照片封页将 `assets.image` 铺在顶部的封面区域，正文纸张使用画布底色和纸纹。
 
 ZIP 读写使用 [fflate 0.8.3](https://github.com/101arrowz/fflate/tree/v0.8.3) 的浏览器版本。[fflate 许可](docs/vendor/fflate-LICENSE.txt)

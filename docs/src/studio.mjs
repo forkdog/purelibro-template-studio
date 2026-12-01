@@ -1,11 +1,11 @@
 import {
   BLOCKS, TEXT_BLOCKS, BUILTIN_FONTS, IMAGE_TYPES, LIMITS, NUMERIC_TEXT, NUMERIC_CANVAS,
-  defaultTextStyle, fileExtension, newTemplate, safeFileName, templateName
-} from "./manifest.mjs";
-import { checkBackground, checkFont, readPackage, writePackage } from "./archive.mjs";
+  HEADERS, TEMPLATE_VERSION, TEMPLATE_HEADER_VERSION, defaultTextStyle, fileExtension, newTemplate, safeFileName, templateName
+} from "./manifest.mjs?v=284e70b0fe85";
+import { checkBackground, checkFont, readPackage, writePackage } from "./archive.mjs?v=48ab14477475";
 import { PAPER_PRESETS, fetchPaperPreset, identifyPaperPreset } from "./paper-presets.mjs";
-import { renderCard, thumbnailFor } from "./preview.mjs?v=4becc0c5a63c";
-import { styleForTheme, TEMPLATE_THEMES } from "./themes.mjs?v=60500f7b431a";
+import { renderCard, thumbnailFor } from "./preview.mjs?v=5a846d62a299";
+import { styleForTheme, TEMPLATE_THEMES } from "./themes.mjs?v=9d18d35d8bcc";
 
 const byID = id => document.getElementById(id);
 const all = selector => Array.from(document.querySelectorAll(selector));
@@ -13,7 +13,7 @@ const fields = {
   name: byID("template-name"), author: byID("template-author"),
   list: byID("block-list"), up: byID("move-up"), down: byID("move-down"),
   textBlock: byID("text-block"), family: byID("font-family"),
-  credit: byID("credit-layout"), text: all("[data-text]"), paper: all("[data-canvas]"),
+  credit: byID("credit-layout"), header: byID("header-layout"), text: all("[data-text]"), paper: all("[data-canvas]"),
   texture: byID("paper-texture"), imageMode: byID("image-mode"),
   preview: byID("preview"), previewSize: byID("preview-size"), note: byID("show-note"),
   tabs: all("[data-tab]"), samples: all("[data-sample]"), alignment: all("[data-align]"),
@@ -92,7 +92,8 @@ const blockRows = new Map(Object.entries(BLOCKS).map(([kind, { label, symbol }])
   icon.className = "block-icon";
   icon.setAttribute("aria-hidden", "true");
   icon.textContent = symbol;
-  button.append(icon, document.createTextNode(label));
+  const buttonLabel = document.createTextNode(label);
+  button.append(icon, buttonLabel);
   button.addEventListener("click", () => chooseBlock(kind));
   row.append(button);
   let toggle;
@@ -108,18 +109,26 @@ const blockRows = new Map(Object.entries(BLOCKS).map(([kind, { label, symbol }])
     });
     row.append(toggle);
   }
-  return [kind, { row, button, toggle }];
+  return [kind, { row, button, buttonLabel, toggle }];
 }));
 
 function syncBlocks() {
-  const selectedIndex = template.blocks.findIndex(block => block.type === activeBlock);
+  const header = HEADERS[template.header];
+  const movable = template.blocks.filter(block => block.type !== header);
+  const ordered = header ? [template.blocks.find(block => block.type === header), ...movable] : movable;
+  const selectedIndex = movable.findIndex(block => block.type === activeBlock);
   const focus = fields.list.contains(document.activeElement) ? document.activeElement : null;
-  const rows = template.blocks.map(({ type, enabled }) => {
-    const { row, button, toggle } = blockRows.get(type);
+  const rows = ordered.map(({ type, enabled }) => {
+    const { row, button, buttonLabel, toggle } = blockRows.get(type);
+    const isHeader = type === header;
+    buttonLabel.data = (isHeader ? "页眉 · " : "") + BLOCKS[type].label;
     row.classList.toggle("is-selected", activeBlock === type);
-    row.classList.toggle("is-disabled", !enabled);
+    row.classList.toggle("is-disabled", !enabled && !isHeader);
     button.setAttribute("aria-pressed", String(activeBlock === type));
-    if (toggle) toggle.checked = enabled;
+    if (toggle) {
+      toggle.hidden = isHeader;
+      toggle.checked = enabled;
+    }
     return row;
   });
   if (rows.some((row, index) => fields.list.children[index] !== row)) {
@@ -127,15 +136,18 @@ function syncBlocks() {
     focus?.focus({ preventScroll: true });
   }
   fields.up.disabled = selectedIndex < 1;
-  fields.down.disabled = selectedIndex < 0 || selectedIndex === rows.length - 1;
+  fields.down.disabled = selectedIndex < 0 || selectedIndex === movable.length - 1;
 }
 
 function moveBlock(delta) {
-  const index = template.blocks.findIndex(block => block.type === activeBlock);
-  const destination = index + delta;
-  if (destination < 0 || destination >= template.blocks.length) return;
-  const [block] = template.blocks.splice(index, 1);
-  template.blocks.splice(destination, 0, block);
+  const header = HEADERS[template.header];
+  const movable = template.blocks.filter(block => block.type !== header);
+  const index = movable.findIndex(block => block.type === activeBlock);
+  const destination = movable[index + delta];
+  if (index < 0 || !destination) return;
+  const from = template.blocks.indexOf(movable[index]);
+  const to = template.blocks.indexOf(destination);
+  [template.blocks[from], template.blocks[to]] = [template.blocks[to], template.blocks[from]];
   syncBlocks();
   queueRender();
 }
@@ -159,13 +171,28 @@ function syncField(input, value) {
 
 function syncTextFields() {
   const style = template.typography[activeTextBlock];
+  const header = HEADERS[template.header];
+  const isHeader = activeTextBlock === header;
+  const calendar = isHeader && template.header === "calendar";
+  for (const item of fields.textBlock.options) {
+    item.textContent = (item.value === header ? "页眉 · " : "") + BLOCKS[item.value].label;
+  }
   fields.textBlock.value = activeTextBlock;
   fields.family.replaceChildren(
     ...Object.entries(BUILTIN_FONTS).map(([key, label]) => option(label, key)),
     ...Array.from(resources.fonts, ([key, font]) => option(font.file.name, key))
   );
-  for (const input of fields.text) syncField(input, style[input.dataset.text]);
+  const hiddenSettings = isHeader
+    ? (calendar ? ["paragraphSpacing", "indent", "lineHeight", "letterSpacing"] : ["paragraphSpacing", "indent"])
+    : [];
+  for (const input of fields.text) {
+    syncField(input, style[input.dataset.text]);
+    const range = input.closest(".range-field");
+    if (range) range.hidden = hiddenSettings.includes(input.dataset.text);
+  }
+  byID("text-alignment").hidden = calendar;
   for (const button of fields.alignment) {
+    button.hidden = isHeader && button.dataset.align === "justify";
     button.setAttribute("aria-pressed", String(button.dataset.align === style.alignment));
   }
   byID("remove-font").hidden = !resources.fonts.has(style.family);
@@ -177,16 +204,21 @@ function maxHorizontalPadding(width) {
 }
 
 function syncImageFields() {
+  const photo = template.header === "photo";
   const image = resources.background;
-  const preset = PAPER_PRESETS.get(image?.preset);
+  const preset = photo ? null : PAPER_PRESETS.get(image?.preset);
   const name = preset?.label ?? image?.file.name;
-  fields.texture.value = image?.preset ?? template.canvas.texture;
-  byID("image-action").textContent = image ? "替换背景图" : "导入背景图";
+  fields.texture.value = preset ? image.preset : template.canvas.texture;
+  byID("paper-presets").hidden = photo;
+  byID("paper-presets").disabled = photo;
+  byID("accent-label").textContent = photo ? "封面底色" : "装饰色";
+  byID("image-action").textContent = (image ? "替换" : "导入") + (photo ? "封面图" : "背景图");
   byID("image-name").textContent = name ?? "PNG / JPG / WebP";
   byID("image-name").title = name ?? "";
-  byID("remove-image").textContent = preset ? "移除纸纹" : "移除背景图";
+  byID("remove-image").textContent = preset ? "移除纸纹" : photo ? "移除封面图" : "移除背景图";
   byID("remove-image").hidden = !image;
   byID("image-settings").hidden = !image;
+  byID("image-placement").hidden = photo;
 }
 
 function syncLicenseList() {
@@ -216,6 +248,8 @@ function syncTemplate() {
   fields.name.value = template.name;
   fields.author.value = template.author;
   fields.credit.value = template.creditLayout;
+  fields.credit.closest(".field").hidden = HEADERS[template.header] === "bookCredit";
+  fields.header.value = template.header ?? "";
   const padding = fields.paper.find(input => input.dataset.canvas === "paddingX");
   padding.max = maxHorizontalPadding(template.canvas.width);
   for (const input of fields.paper) syncField(input, template.canvas[input.dataset.canvas]);
@@ -296,20 +330,36 @@ async function loadBackground(file) {
   }
 }
 
-const paperBackgrounds = new Map();
+const bundledBackgrounds = new Map();
 
-function loadPaperBackground(filename) {
-  if (!paperBackgrounds.has(filename)) {
-    const background = fetchPaperPreset(filename)
+function loadBundledBackground(filename, fetchFile, isPaper = false) {
+  if (!bundledBackgrounds.has(filename)) {
+    const background = fetchFile(filename)
       .then(loadBackground)
-      .then(image => ({ ...image, preset: filename }))
+      .then(image => isPaper ? { ...image, preset: filename } : image)
       .catch(error => {
-        paperBackgrounds.delete(filename);
+        bundledBackgrounds.delete(filename);
         throw error;
       });
-    paperBackgrounds.set(filename, background);
+    bundledBackgrounds.set(filename, background);
   }
-  return paperBackgrounds.get(filename);
+  return bundledBackgrounds.get(filename);
+}
+
+function loadPaperBackground(filename) {
+  return loadBundledBackground(filename, fetchPaperPreset, true);
+}
+
+async function fetchThemeImage(filename) {
+  const response = await fetch(new URL("../assets/themes/" + filename, import.meta.url));
+  if (!response.ok) throw new Error("无法加载主题封面图。");
+  const blob = await response.blob();
+  return new File([blob], filename, { type: blob.type });
+}
+
+function loadThemeBackground(theme) {
+  if (theme.paper) return loadPaperBackground(theme.paper);
+  return theme.image ? loadBundledBackground(theme.image, fetchThemeImage) : null;
 }
 
 async function loadFont(file) {
@@ -332,7 +382,7 @@ async function loadFont(file) {
 async function runArchive(action, input) {
   let worker;
   try {
-    worker = new Worker(new URL("./archive-worker.mjs", import.meta.url), { type: "module" });
+    worker = new Worker(new URL("./archive-worker.mjs?v=b7cf9174b7d9", import.meta.url), { type: "module" });
     const reply = await new Promise((resolve, reject) => {
       worker.onmessage = ({ data }) => resolve(data);
       worker.onerror = event => { event.preventDefault(); reject(event); };
@@ -378,7 +428,7 @@ async function changeTexture() {
       notice("已应用「" + preset.label + "」。");
     });
   } else {
-    if (resources.background?.preset) resources.background = null;
+    if (template.header !== "photo" && resources.background?.preset) resources.background = null;
     template.canvas.texture = value;
   }
   syncImageFields();
@@ -408,9 +458,10 @@ function showThemes() {
       renderCard(canvas, style, { background, fonts: new Map() }, { thumbnail: true, includesNote: theme.previewNote });
       preview.replaceChildren(canvas);
     };
-    if (theme.paper) {
+    const background = loadThemeBackground(theme);
+    if (background) {
       preview.textContent = "正在载入预览…";
-      loadPaperBackground(theme.paper).then(render).catch(() => { preview.textContent = "预览暂不可用"; });
+      background.then(render).catch(() => { preview.textContent = "预览暂不可用"; });
     } else {
       render(null);
     }
@@ -423,7 +474,8 @@ function showThemes() {
 function applyTheme(theme) {
   fields.themeDialog.close();
   withFiles("正在套用主题…", async () => {
-    const background = theme.paper ? await loadPaperBackground(theme.paper) : null;
+    const background = await loadThemeBackground(theme);
+    delete template.header;
     Object.assign(template, styleForTheme(theme));
     resources.background = background;
     fields.note.checked = theme.previewNote ?? false;
@@ -443,7 +495,7 @@ async function openTemplate(file) {
   try {
     if (opened.background) {
       nextResources.background = await loadBackground(opened.background);
-      if (opened.template.canvas.texture === "plain") {
+      if (opened.template.header !== "photo" && opened.template.canvas.texture === "plain") {
         nextResources.background.preset = await identifyPaperPreset(opened.background);
       }
     }
@@ -485,7 +537,9 @@ async function exportTemplate() {
   link.click();
   link.remove();
   setTimeout(() => URL.revokeObjectURL(url), 30_000);
-  notice("模板已导出，可在 PureLibro 的「书摘模板」中导入。");
+  notice(snapshot.header
+    ? "模板已导出，需使用支持新版书摘模板的 PureLibro 导入。"
+    : "模板已导出，可在 PureLibro 的「书摘模板」中导入。");
 }
 
 for (const kind of TEXT_BLOCKS) fields.textBlock.append(option(BLOCKS[kind].label, kind));
@@ -496,6 +550,13 @@ fields.textBlock.addEventListener("change", () => chooseBlock(fields.textBlock.v
 fields.name.addEventListener("input", () => { template.name = fields.name.value; });
 fields.author.addEventListener("input", () => { template.author = fields.author.value; });
 fields.credit.addEventListener("change", () => { template.creditLayout = fields.credit.value; queueRender(); });
+fields.header.addEventListener("change", () => {
+  const header = fields.header.value;
+  template.version = header ? TEMPLATE_HEADER_VERSION : TEMPLATE_VERSION;
+  if (header) template.header = header;
+  else delete template.header;
+  syncTemplate();
+});
 fields.up.addEventListener("click", () => moveBlock(-1));
 fields.down.addEventListener("click", () => moveBlock(1));
 fields.note.addEventListener("change", queueRender);
@@ -534,14 +595,14 @@ fields.tabs.forEach((tab, index) => {
 chooseFile("open-template", fields.templateFile, ([file]) => withFiles("正在读取模板…", () => openTemplate(file)));
 chooseFile("choose-image", fields.imageFile, ([file]) => withFiles("正在读取背景图…", async () => {
   const background = await loadBackground(file);
-  if (!resources.background || resources.background.preset) {
+  if (template.header !== "photo" && (!resources.background || resources.background.preset)) {
     template.canvas.imageMode = "width";
     fields.imageMode.value = "width";
   }
   resources.background = background;
   syncImageFields();
   queueRender();
-  notice("已导入背景图。");
+  notice(template.header === "photo" ? "已导入封面图。" : "已导入背景图。");
 }));
 chooseFile("choose-font", fields.fontFile, ([file]) => withFiles("正在读取字体…", async () => {
   if (resources.fonts.size >= LIMITS.fonts) throw new Error("每份模板最多可添加 8 个自定义字体，请先移除一个字体。");
