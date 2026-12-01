@@ -156,7 +156,15 @@
           <label class="field"><span>装饰色</span><span class="color-control"><input type="color" data-canvas="accent"><output data-color-for="accent"></output></span></label>
         </div>
         <div class="fields-row fields-middle">
-          <label class="field"><span>纸纹</span><select data-canvas="texture"><option value="plain">无纸纹</option><option value="ruled">横线</option><option value="grid">方格</option></select></label>
+          <label class="field">
+            <span>纸纹</span>
+            <select id="paper-texture">
+              <option value="plain">无纸纹</option>
+              <option value="ruled">横线</option>
+              <option value="grid">方格</option>
+              <optgroup id="paper-presets" label="纸纹预设"></optgroup>
+            </select>
+          </label>
           <label class="switch-label italic-toggle"><input class="switch" type="checkbox" data-canvas="frame">边框</label>
         </div>
         <div class="paper-upload">
@@ -168,7 +176,7 @@
           <input type="file" id="image-file" accept=".png,.jpg,.jpeg,.webp,image/png,image/jpeg,image/webp" hidden>
         </div>
         <div class="image-settings" id="image-settings" hidden>
-          <label class="field"><span>铺设方式</span><select data-canvas="imageMode"><option value="cover">填满</option><option value="width">按宽度</option><option value="tile">平铺</option></select></label>
+          <label class="field"><span>铺设方式</span><select id="image-mode" data-canvas="imageMode"><option value="cover">填满</option><option value="width">按宽度</option><option value="tile">平铺</option></select></label>
           <label class="field range-field"><span>图片不透明度 <output id="image-opacity"></output></span><input type="range" data-canvas="imageOpacity" aria-label="图片不透明度"></label>
         </div>
       </div>

@@ -1,7 +1,9 @@
 import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
 import test from "node:test";
 import { readPackage, writePackage } from "../docs/src/archive.mjs";
 import { newTemplate, normalizeTemplate, TEMPLATE_TYPE } from "../docs/src/manifest.mjs";
+import { identifyPaperPreset, PAPER_PRESETS } from "../docs/src/paper-presets.mjs";
 import { unzipSync, zipSync } from "../docs/vendor/fflate.mjs";
 
 const text = new TextEncoder();
@@ -52,6 +54,22 @@ test("packages the referenced font, background, preview, and license bytes", asy
   assert.equal(await restored.background.text(), "image bytes");
   assert.equal(await restored.fonts.get("custom").text(), "font bytes");
   assert.equal(await restored.licenses[0].text(), "license bytes");
+});
+
+test("restores bundled paper presets as v1 background images", async () => {
+  for (const name of PAPER_PRESETS.keys()) {
+    const image = await readFile(new URL("../docs/assets/paper/" + name, import.meta.url));
+    const draft = newTemplate();
+    draft.canvas.imageMode = "tile";
+    const background = new File([image], name, { type: "image/png" });
+    const bytes = await writePackage({ ...packageData(draft), background });
+    const restored = await readPackage(new File([bytes], "纸纹.purelibroexcerpt"));
+    assert.equal(restored.template.canvas.texture, "plain");
+    assert.equal(restored.template.canvas.imageMode, "tile");
+    assert.equal(await identifyPaperPreset(restored.background), name);
+  }
+  const custom = new File(["custom"], PAPER_PRESETS.keys().next().value, { type: "image/png" });
+  assert.equal(await identifyPaperPreset(custom), null);
 });
 
 test("opens a minimal v1 manifest with native defaults", async () => {

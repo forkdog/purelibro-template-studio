@@ -3,6 +3,7 @@ import {
   defaultTextStyle, fileExtension, newTemplate, safeFileName, templateName
 } from "./manifest.mjs";
 import { checkBackground, checkFont, readPackage, writePackage } from "./archive.mjs";
+import { PAPER_PRESETS, fetchPaperPreset, identifyPaperPreset } from "./paper-presets.mjs";
 import { renderCard, thumbnailFor } from "./preview.mjs";
 
 const byID = id => document.getElementById(id);
@@ -12,6 +13,7 @@ const fields = {
   list: byID("block-list"), up: byID("move-up"), down: byID("move-down"),
   textBlock: byID("text-block"), family: byID("font-family"),
   credit: byID("credit-layout"), text: all("[data-text]"), paper: all("[data-canvas]"),
+  texture: byID("paper-texture"), imageMode: byID("image-mode"),
   preview: byID("preview"), previewSize: byID("preview-size"), note: byID("show-note"),
   tabs: all("[data-tab]"), samples: all("[data-sample]"), alignment: all("[data-align]"),
   status: byID("status"), open: byID("open-template"), export: byID("export-template"),
@@ -174,9 +176,13 @@ function maxHorizontalPadding(width) {
 
 function syncImageFields() {
   const image = resources.background;
+  const preset = PAPER_PRESETS.get(image?.preset);
+  const name = preset?.label ?? image?.file.name;
+  fields.texture.value = image?.preset ?? template.canvas.texture;
   byID("image-action").textContent = image ? "替换背景图" : "导入背景图";
-  byID("image-name").textContent = image ? image.file.name : "PNG / JPG / WebP";
-  byID("image-name").title = image ? image.file.name : "";
+  byID("image-name").textContent = name ?? "PNG / JPG / WebP";
+  byID("image-name").title = name ?? "";
+  byID("remove-image").textContent = preset ? "移除纸纹" : "移除背景图";
   byID("remove-image").hidden = !image;
   byID("image-settings").hidden = !image;
 }
@@ -328,8 +334,8 @@ async function runArchive(action, input) {
 async function withFiles(message, work) {
   if (busy) return;
   busy = true;
-  const buttons = [fields.open, fields.export, byID("choose-font"), byID("choose-image"), byID("choose-license"), byID("remove-font"), byID("remove-image")];
-  buttons.forEach(button => { button.disabled = true; });
+  const controls = [fields.open, fields.export, fields.texture, byID("choose-font"), byID("choose-image"), byID("choose-license"), byID("remove-font"), byID("remove-image")];
+  controls.forEach(control => { control.disabled = true; });
   notice(message);
   try {
     await work();
@@ -337,15 +343,40 @@ async function withFiles(message, work) {
     notice(error.message || "无法处理模板或素材。", true);
   } finally {
     busy = false;
-    buttons.forEach(button => { button.disabled = false; });
+    controls.forEach(control => { control.disabled = false; });
   }
+}
+
+async function changeTexture() {
+  const value = fields.texture.value;
+  const preset = PAPER_PRESETS.get(value);
+  if (preset) {
+    await withFiles("正在加载纸纹…", async () => {
+      const image = await loadBackground(await fetchPaperPreset(value));
+      resources.background = { ...image, preset: value };
+      template.canvas.texture = "plain";
+      template.canvas.imageMode = "tile";
+      fields.imageMode.value = "tile";
+      notice("已应用「" + preset.label + "」。");
+    });
+  } else {
+    if (resources.background?.preset) resources.background = null;
+    template.canvas.texture = value;
+  }
+  syncImageFields();
+  queueRender();
 }
 
 async function openTemplate(file) {
   const opened = await runArchive("open", file);
   const nextResources = { background: null, fonts: new Map(), licenses: opened.licenses };
   try {
-    if (opened.background) nextResources.background = await loadBackground(opened.background);
+    if (opened.background) {
+      nextResources.background = await loadBackground(opened.background);
+      if (opened.template.canvas.texture === "plain") {
+        nextResources.background.preset = await identifyPaperPreset(opened.background);
+      }
+    }
     for (const [id, font] of opened.fonts) nextResources.fonts.set(id, await loadFont(font));
   } catch (error) {
     for (const font of nextResources.fonts.values()) document.fonts.delete(font.face);
@@ -388,6 +419,8 @@ async function exportTemplate() {
 }
 
 for (const kind of TEXT_BLOCKS) fields.textBlock.append(option(BLOCKS[kind].label, kind));
+for (const [filename, { label }] of PAPER_PRESETS) byID("paper-presets").append(option(label, filename));
+fields.texture.addEventListener("change", changeTexture);
 fields.textBlock.addEventListener("change", () => chooseBlock(fields.textBlock.value));
 fields.name.addEventListener("input", () => { template.name = fields.name.value; });
 fields.author.addEventListener("input", () => { template.author = fields.author.value; });
