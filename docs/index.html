@@ -6,7 +6,7 @@
   <meta name="description" data-i18n-content="studioDescription" content="为 PureLibro 制作书摘模板，调整字形、排版和背景，并导出可导入的模板文件。">
   <meta name="theme-color" content="#f8f7f4">
   <title>书摘模板制作 · PureLibro</title>
-  <link rel="stylesheet" href="./studio.css?v=0efefd29d7c2">
+  <link rel="stylesheet" href="./studio.css?v=007cbe0c46c3">
   <script type="module" src="./src/studio.mjs?v=e4cb1c4f4666"></script>
 </head>
 <body>
@@ -19,6 +19,11 @@
       </div>
     </div>
     <div class="top-actions">
+      <div class="template-actions">
+        <button type="button" class="button" id="open-template"><span class="line-icon folder-icon" aria-hidden="true"></span><span data-i18n="openTemplate">打开模板</span></button>
+        <button type="button" class="button primary" id="export-template"><span class="line-icon file-icon" aria-hidden="true"></span><span data-i18n="exportTemplate">导出模板</span></button>
+        <input type="file" id="template-file" accept=".purelibroexcerpt,.zip,application/zip" hidden>
+      </div>
       <div class="language-control">
         <span class="line-icon globe-icon" aria-hidden="true"></span>
         <select class="button language-select" id="language" aria-label="语言" data-i18n-label="language">
@@ -28,11 +33,6 @@
           <option value="en" lang="en">English</option>
           <option value="ja" lang="ja">日本語</option>
         </select>
-      </div>
-      <div class="template-actions">
-        <button type="button" class="button" id="open-template"><span class="line-icon folder-icon" aria-hidden="true"></span><span data-i18n="openTemplate">打开模板</span></button>
-        <button type="button" class="button primary" id="export-template"><span class="line-icon file-icon" aria-hidden="true"></span><span data-i18n="exportTemplate">导出模板</span></button>
-        <input type="file" id="template-file" accept=".purelibroexcerpt,.zip,application/zip" hidden>
       </div>
     </div>
   </header>
