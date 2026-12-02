@@ -3,11 +3,11 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="为 PureLibro 制作书摘模板，调整字形、排版和背景，并导出可导入的模板文件。">
+  <meta name="description" data-i18n-content="studioDescription" content="为 PureLibro 制作书摘模板，调整字形、排版和背景，并导出可导入的模板文件。">
   <meta name="theme-color" content="#f8f7f4">
   <title>书摘模板制作 · PureLibro</title>
-  <link rel="stylesheet" href="./studio.css?v=50b261199013">
-  <script type="module" src="./src/studio.mjs?v=8ce2ff20dded"></script>
+  <link rel="stylesheet" href="./studio.css?v=0efefd29d7c2">
+  <script type="module" src="./src/studio.mjs?v=e4cb1c4f4666"></script>
 </head>
 <body>
   <header class="topbar">
@@ -15,34 +15,46 @@
       <img class="brand-mark" src="./assets/purelibro-logo.png" width="42" height="42" alt="">
       <div class="brand-text">
         <span>PureLibro</span>
-        <h1>书摘模板制作</h1>
+        <h1 data-i18n="studioTitle">书摘模板制作</h1>
       </div>
     </div>
     <div class="top-actions">
-      <button type="button" class="button" id="open-template"><span class="line-icon folder-icon" aria-hidden="true"></span>打开模板</button>
-      <button type="button" class="button primary" id="export-template"><span class="line-icon file-icon" aria-hidden="true"></span>导出模板</button>
-      <input type="file" id="template-file" accept=".purelibroexcerpt,.zip,application/zip" hidden>
+      <div class="language-control">
+        <span class="line-icon globe-icon" aria-hidden="true"></span>
+        <select class="button language-select" id="language" aria-label="语言" data-i18n-label="language">
+          <option value="auto" data-i18n="followDevice">跟随设备</option>
+          <option value="zh-Hans" lang="zh-Hans">简体中文</option>
+          <option value="zh-Hant" lang="zh-Hant">繁體中文</option>
+          <option value="en" lang="en">English</option>
+          <option value="ja" lang="ja">日本語</option>
+        </select>
+      </div>
+      <div class="template-actions">
+        <button type="button" class="button" id="open-template"><span class="line-icon folder-icon" aria-hidden="true"></span><span data-i18n="openTemplate">打开模板</span></button>
+        <button type="button" class="button primary" id="export-template"><span class="line-icon file-icon" aria-hidden="true"></span><span data-i18n="exportTemplate">导出模板</span></button>
+        <input type="file" id="template-file" accept=".purelibroexcerpt,.zip,application/zip" hidden>
+      </div>
     </div>
   </header>
   <p id="status" class="status" role="status" aria-live="polite"></p>
 
   <main class="workspace">
-    <aside class="outline" aria-label="模板与区块">
+    <aside class="outline" aria-label="模板与区块" data-i18n-label="templateAndBlocks">
       <section class="metadata">
         <div class="metadata-heading">
-          <h2>模板信息</h2>
-          <button type="button" class="button compact" id="choose-theme" aria-haspopup="dialog">选择主题</button>
+          <h2 data-i18n="templateDetails">模板信息</h2>
+          <button type="button" class="button compact" id="choose-theme" aria-haspopup="dialog" data-i18n="chooseTheme">选择主题</button>
         </div>
-        <label class="field"><span>模板名称</span><input id="template-name" type="text" autocomplete="off" required></label>
-        <label class="field"><span>作者</span><input id="template-author" type="text" autocomplete="off" placeholder="可选"></label>
+        <label class="field"><span data-i18n="templateName">模板名称</span><input id="template-name" type="text" autocomplete="off" required></label>
+        <label class="field"><span data-i18n="author">作者</span><input id="template-author" type="text" autocomplete="off" placeholder="可选" data-i18n-placeholder="optional"></label>
       </section>
 
       <section class="blocks">
         <div class="section-heading">
-          <h2>内容区块</h2>
-          <span class="block-actions" aria-label="调整所选区块的顺序">
-            <button type="button" class="text-button" id="move-up">上移</button>
-            <button type="button" class="text-button" id="move-down">下移</button>
+          <h2 data-i18n="blocks">内容区块</h2>
+          <span class="block-actions" aria-label="调整所选区块的顺序" data-i18n-label="blockOrder">
+            <button type="button" class="text-button" id="move-up" data-i18n="moveUp">上移</button>
+            <button type="button" class="text-button" id="move-down" data-i18n="moveDown">下移</button>
           </span>
         </div>
         <ol class="block-list" id="block-list"></ol>
@@ -52,140 +64,143 @@
     <section class="preview-panel" aria-labelledby="preview-title">
       <div class="preview-bar">
         <div class="preview-heading">
-          <h2 id="preview-title">预览</h2>
+          <h2 id="preview-title" data-i18n="preview">预览</h2>
           <button type="button" class="button compact" id="preview-image" hidden>替换图片</button>
         </div>
         <div class="preview-options">
-          <div class="segment" aria-label="示例书摘长度">
-            <button type="button" data-sample="short" aria-pressed="true">短摘录</button>
-            <button type="button" data-sample="long" aria-pressed="false">长摘录</button>
+          <div class="segment" aria-label="示例书摘长度" data-i18n-label="sampleLength">
+            <button type="button" data-sample="short" aria-pressed="true" data-i18n="shortExcerpt">短摘录</button>
+            <button type="button" data-sample="long" aria-pressed="false" data-i18n="longExcerpt">长摘录</button>
           </div>
-          <label class="switch-label"><input class="switch" id="show-note" type="checkbox">预览笔记</label>
+          <label class="switch-label"><input class="switch" id="show-note" type="checkbox"><span data-i18n="previewNote">预览笔记</span></label>
         </div>
       </div>
-      <div class="stage" id="stage" tabindex="0" aria-label="书摘预览画布">
-        <canvas id="preview" role="img" aria-label="书摘预览"></canvas>
+      <div class="stage" id="stage" tabindex="0" aria-label="书摘预览画布" data-i18n-label="previewCanvas">
+        <canvas id="preview" role="img" aria-label="书摘预览" data-i18n-label="excerptPreview"></canvas>
       </div>
       <div class="preview-footer">
-        <span>示例摘录</span>
-        <output id="preview-size" aria-label="画布尺寸"></output>
+        <span data-i18n="sampleExcerpt">示例摘录</span>
+        <output id="preview-size" aria-label="画布尺寸" data-i18n-label="canvasSize"></output>
       </div>
     </section>
 
-    <aside class="inspector" aria-label="模板设置">
-      <div class="inspector-tabs" role="tablist" aria-label="模板设置">
-        <button type="button" id="tab-type" role="tab" aria-controls="panel-type" aria-selected="true" data-tab="type">文字</button>
-        <button type="button" id="tab-layout" role="tab" aria-controls="panel-layout" aria-selected="false" data-tab="layout" tabindex="-1">排版</button>
-        <button type="button" id="tab-paper" role="tab" aria-controls="panel-paper" aria-selected="false" data-tab="paper" tabindex="-1">背景</button>
+    <aside class="inspector" aria-label="模板设置" data-i18n-label="templateSettings">
+      <div class="inspector-tabs" role="tablist" aria-label="模板设置" data-i18n-label="templateSettings">
+        <button type="button" id="tab-type" role="tab" aria-controls="panel-type" aria-selected="true" data-tab="type" data-i18n="text">文字</button>
+        <button type="button" id="tab-layout" role="tab" aria-controls="panel-layout" aria-selected="false" data-tab="layout" tabindex="-1" data-i18n="layout">排版</button>
+        <button type="button" id="tab-paper" role="tab" aria-controls="panel-paper" aria-selected="false" data-tab="paper" tabindex="-1" data-i18n="background">背景</button>
       </div>
 
       <div class="inspector-panel" id="panel-type" role="tabpanel" aria-labelledby="tab-type">
         <label class="field">
-          <span>文字区块</span>
+          <span data-i18n="textBlock">文字区块</span>
           <select id="text-block"></select>
         </label>
         <label class="field">
-          <span>字体</span>
+          <span data-i18n="font">字体</span>
           <select id="font-family" data-text="family"></select>
         </label>
         <div class="asset-actions">
-          <button type="button" class="button compact" id="choose-font">导入字体</button>
-          <button type="button" class="text-button" id="remove-font" hidden>移除字体</button>
+          <button type="button" class="button compact" id="choose-font" data-i18n="importFont">导入字体</button>
+          <button type="button" class="text-button" id="remove-font" data-i18n="removeFont" hidden>移除字体</button>
           <input type="file" id="font-file" accept=".ttf,.otf,font/ttf,font/otf" hidden>
           <span class="asset-format" id="font-count">TTF / OTF</span>
         </div>
 
-        <label class="field"><span>字重</span><select data-text="weight"><option value="400">常规</option><option value="500">中等</option><option value="700">粗体</option></select></label>
+        <label class="field"><span data-i18n="fontWeight">字重</span><select data-text="weight"><option value="400" data-i18n="weightRegular">常规</option><option value="500" data-i18n="weightMedium">中等</option><option value="700" data-i18n="weightBold">粗体</option></select></label>
         <div class="fields-row fields-middle">
-          <label class="field"><span>文字色</span><span class="color-control"><input type="color" data-text="color"><output data-color-for="text-color"></output></span></label>
-          <label class="switch-label italic-toggle"><input class="switch" type="checkbox" data-text="italic">斜体</label>
+          <label class="field"><span data-i18n="textColor">文字色</span><span class="color-control"><input type="color" data-text="color"><output data-color-for="text-color"></output></span></label>
+          <label class="switch-label italic-toggle"><input class="switch" type="checkbox" data-text="italic"><span data-i18n="italic">斜体</span></label>
         </div>
         <fieldset class="alignment" id="text-alignment">
-          <legend>对齐</legend>
+          <legend data-i18n="alignment">对齐</legend>
           <div class="segment">
-            <button type="button" data-align="left" aria-pressed="true">靠左</button>
-            <button type="button" data-align="center" aria-pressed="false">居中</button>
-            <button type="button" data-align="right" aria-pressed="false">靠右</button>
-            <button type="button" data-align="justify" aria-pressed="false">两端</button>
+            <button type="button" data-align="left" aria-pressed="true" data-i18n="alignLeft">靠左</button>
+            <button type="button" data-align="center" aria-pressed="false" data-i18n="alignCenter">居中</button>
+            <button type="button" data-align="right" aria-pressed="false" data-i18n="alignRight">靠右</button>
+            <button type="button" data-align="justify" aria-pressed="false" data-i18n="alignJustify">两端</button>
           </div>
         </fieldset>
         <div class="typography-sliders">
           <div class="field range-field">
-            <span><label for="text-size">字号</label><output for="text-size" aria-hidden="true"></output></span>
+            <span><label for="text-size" data-i18n="fontSize">字号</label><output for="text-size" aria-hidden="true"></output></span>
             <input type="range" id="text-size" data-text="size">
           </div>
           <div class="field range-field">
-            <span><label for="text-line-height">行高倍数</label><output for="text-line-height" aria-hidden="true"></output></span>
+            <span><label for="text-line-height" data-i18n="lineHeight">行高倍数</label><output for="text-line-height" aria-hidden="true"></output></span>
             <input type="range" id="text-line-height" data-text="lineHeight">
           </div>
           <div class="field range-field">
-            <span><label for="text-letter-spacing">字间距</label><output for="text-letter-spacing" aria-hidden="true"></output></span>
+            <span><label for="text-letter-spacing" data-i18n="letterSpacing">字间距</label><output for="text-letter-spacing" aria-hidden="true"></output></span>
             <input type="range" id="text-letter-spacing" data-text="letterSpacing">
           </div>
           <div class="field range-field">
-            <span><label for="text-paragraph-spacing">段间距</label><output for="text-paragraph-spacing" aria-hidden="true"></output></span>
+            <span><label for="text-paragraph-spacing" data-i18n="paragraphSpacing">段间距</label><output for="text-paragraph-spacing" aria-hidden="true"></output></span>
             <input type="range" id="text-paragraph-spacing" data-text="paragraphSpacing">
           </div>
           <div class="field range-field">
-            <span><label for="text-indent">首行缩进（字）</label><output for="text-indent" aria-hidden="true"></output></span>
+            <span><label for="text-indent" data-i18n="firstLineIndent">首行缩进（字）</label><output for="text-indent" aria-hidden="true"></output></span>
             <input type="range" id="text-indent" data-text="indent">
           </div>
         </div>
         <details class="license-panel">
-          <summary>素材许可文件<span id="license-count"></span></summary>
+          <summary><span data-i18n="licenses">素材许可文件</span><span id="license-count"></span></summary>
           <div class="license-content">
-            <ul id="license-list" aria-label="已附带的许可文件"></ul>
-            <button type="button" class="button compact" id="choose-license">附带文件</button>
+            <ul id="license-list" aria-label="已附带的许可文件" data-i18n-label="attachedLicenses"></ul>
+            <button type="button" class="button compact" id="choose-license" data-i18n="attachFiles">附带文件</button>
             <input type="file" id="license-file" accept=".txt,.md,text/plain,text/markdown" multiple hidden>
           </div>
         </details>
       </div>
 
       <div class="inspector-panel" id="panel-layout" role="tabpanel" aria-labelledby="tab-layout" hidden>
-        <h2>画布与留白</h2>
+        <h2 data-i18n="canvasAndSpacing">画布与留白</h2>
         <label class="field">
-          <span>卡片结构</span>
+          <span data-i18n="cardStructure">卡片结构</span>
           <select id="header-layout">
-            <option value="">常规区块</option>
-            <option value="manuscript">划线手稿</option><option value="chapterTab">章节侧签</option>
-            <option value="postcard">横版明信片</option><option value="bookplate">藏书卡</option>
-            <option value="vertical">竖排题签</option><option value="photo">照片封页</option>
-            <option value="calendar">一页日历</option>
+            <option value="" data-i18n="standardBlocks">常规区块</option>
+            <option value="manuscript" data-i18n="theme.manuscript">划线手稿</option>
+            <option value="chapterTab" data-i18n="theme.chapterTab">章节侧签</option>
+            <option value="postcard" data-i18n="theme.postcard">横版明信片</option>
+            <option value="bookplate" data-i18n="theme.bookplate">藏书卡</option>
+            <option value="vertical" data-i18n="theme.vertical">竖排题签</option>
+            <option value="photo" data-i18n="theme.photo">照片封页</option>
+            <option value="calendar" data-i18n="theme.calendar">一页日历</option>
           </select>
         </label>
         <label class="field" id="emphasis-settings" hidden>
-          <span>划线句子</span>
-          <select id="emphasis-mode"><option value="last">最后一句</option><option value="first">第一句</option></select>
+          <span data-i18n="emphasisSentence">划线句子</span>
+          <select id="emphasis-mode"><option value="last" data-i18n="lastSentence">最后一句</option><option value="first" data-i18n="firstSentence">第一句</option></select>
         </label>
-        <label class="field"><span>画布宽度</span><input type="number" inputmode="decimal" data-canvas="width"></label>
+        <label class="field"><span data-i18n="canvasWidth">画布宽度</span><input type="number" inputmode="decimal" data-canvas="width"></label>
         <div class="fields-row">
-          <label class="field"><span>左右留白</span><input type="number" inputmode="decimal" data-canvas="paddingX"></label>
-          <label class="field"><span>上下留白</span><input type="number" inputmode="decimal" data-canvas="paddingY"></label>
+          <label class="field"><span data-i18n="paddingX">左右留白</span><input type="number" inputmode="decimal" data-canvas="paddingX"></label>
+          <label class="field"><span data-i18n="paddingY">上下留白</span><input type="number" inputmode="decimal" data-canvas="paddingY"></label>
         </div>
-        <label class="field"><span>区块间距</span><input type="number" inputmode="decimal" data-canvas="blockSpacing"></label>
+        <label class="field"><span data-i18n="blockSpacing">区块间距</span><input type="number" inputmode="decimal" data-canvas="blockSpacing"></label>
         <label class="field">
-          <span>书名与作者</span>
-          <select id="credit-layout"><option value="inline">并排</option><option value="stacked">分行</option></select>
+          <span data-i18n="bookCredit">书名与作者</span>
+          <select id="credit-layout"><option value="inline" data-i18n="creditInline">并排</option><option value="stacked" data-i18n="creditStacked">分行</option></select>
         </label>
       </div>
 
       <div class="inspector-panel" id="panel-paper" role="tabpanel" aria-labelledby="tab-paper" hidden>
-        <h2>纸张与背景</h2>
+        <h2 data-i18n="paperAndBackground">纸张与背景</h2>
         <div class="fields-row">
-          <label class="field"><span>底色</span><span class="color-control"><input type="color" data-canvas="background"><output data-color-for="background"></output></span></label>
+          <label class="field"><span data-i18n="paperColor">底色</span><span class="color-control"><input type="color" data-canvas="background"><output data-color-for="background"></output></span></label>
           <label class="field"><span id="accent-label">装饰色</span><span class="color-control"><input type="color" data-canvas="accent"><output data-color-for="accent"></output></span></label>
         </div>
         <div class="fields-row fields-middle">
           <label class="field">
-            <span>纸纹</span>
+            <span data-i18n="texture">纸纹</span>
             <select id="paper-texture">
-              <option value="plain">无纸纹</option>
-              <option value="ruled">横线</option>
-              <option value="grid">方格</option>
-              <optgroup id="paper-presets" label="纸纹预设"></optgroup>
+              <option value="plain" data-i18n="textureNone">无纸纹</option>
+              <option value="ruled" data-i18n="textureRuled">横线</option>
+              <option value="grid" data-i18n="textureGrid">方格</option>
+              <optgroup id="paper-presets" label="纸纹预设" data-i18n-option-label="texturePresets"></optgroup>
             </select>
           </label>
-          <label class="switch-label italic-toggle"><input class="switch" type="checkbox" data-canvas="frame">边框</label>
+          <label class="switch-label italic-toggle"><input class="switch" type="checkbox" data-canvas="frame"><span data-i18n="frame">边框</span></label>
         </div>
         <div class="paper-upload">
           <button type="button" class="upload-button" id="choose-image">
@@ -196,16 +211,16 @@
           <input type="file" id="image-file" accept=".png,.jpg,.jpeg,.webp,image/png,image/jpeg,image/webp" hidden>
         </div>
         <div class="image-settings" id="image-settings" hidden>
-          <label class="field" id="image-placement"><span>铺设方式</span><select id="image-mode" data-canvas="imageMode"><option value="cover">填满（随高度裁切）</option><option value="width">按宽度（从顶部铺放）</option><option value="tile">平铺</option></select></label>
-          <label class="field range-field"><span>图片不透明度 <output id="image-opacity"></output></span><input type="range" data-canvas="imageOpacity" aria-label="图片不透明度"></label>
+          <label class="field" id="image-placement"><span data-i18n="imagePlacement">铺设方式</span><select id="image-mode" data-canvas="imageMode"><option value="cover" data-i18n="imageCover">填满（随高度裁切）</option><option value="width" data-i18n="imageWidth">按宽度（从顶部铺放）</option><option value="tile" data-i18n="imageTile">平铺</option></select></label>
+          <label class="field range-field"><span><span data-i18n="imageOpacity">图片不透明度</span> <output id="image-opacity"></output></span><input type="range" data-canvas="imageOpacity" aria-label="图片不透明度" data-i18n-label="imageOpacity"></label>
         </div>
       </div>
     </aside>
   </main>
   <dialog class="theme-dialog" id="theme-dialog" aria-labelledby="theme-title">
     <div class="theme-dialog-header">
-      <h2 id="theme-title">书摘主题</h2>
-      <form method="dialog"><button class="button compact" autofocus>关闭</button></form>
+      <h2 id="theme-title" data-i18n="excerptThemes">书摘主题</h2>
+      <form method="dialog"><button class="button compact" autofocus data-i18n="close">关闭</button></form>
     </div>
     <div class="theme-grid" id="theme-grid"></div>
   </dialog>

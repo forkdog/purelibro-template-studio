@@ -1,4 +1,6 @@
-import { HEADERS, fixedTextBlock, leadingColumnWidth, placesImageOutsideBody } from "./manifest.mjs?v=04c354447011";
+import { HEADERS, fixedTextBlock, leadingColumnWidth, placesImageOutsideBody } from "./manifest.mjs?v=b93311aa5bf4";
+import { LANGUAGES, SOURCE_LANGUAGE, StudioError, translate } from "./localization.mjs?v=1419425949dd";
+import { previewSample } from "./preview-samples.mjs?v=7054c6e8b0fa";
 
 const fontFamilies = {
   song: '"Songti SC", "Noto Serif CJK SC", SimSun, serif',
@@ -7,37 +9,11 @@ const fontFamilies = {
   brush: '"Xingkai SC", "Kaiti SC", KaiTi, serif'
 };
 
-const samples = {
-  short: {
-    date: "摘录于 2026/12/02",
-    excerpt: [
-      "走到窗前，我才发觉这一整天，都是在等这场雨。",
-      "雨落下来，街上的灯就一盏一盏地亮了。"
-    ],
-    book: "微光手记",
-    chapter: "第十二章 · 等雨",
-    author: "林序",
-    note: "我想记下的是等雨的那一刻。"
-  },
-  long: {
-    date: "摘录于 2026/12/02",
-    excerpt: [
-      "天还没亮，渡口已经有人等船。卖茶的人支起炉子，第一壶水开了，白汽顺着江风往街上走。",
-      "我在檐下等了一会儿。那封写到一半的信还放在衣袋里，纸角已经磨白，里面的话却总觉得还有一句没有说完。",
-      "船来了以后，大家把脚边的篮子依次递过去。一个孩子问什么时候才能看见对岸，大人指了指水面，说再等一会儿，雾散些就看见了。",
-      "后来我想起那个早晨，最清楚的是茶壶落回炉子时轻轻的一响，还有风把河边的草吹向同一边。"
-    ],
-    book: "远路",
-    chapter: "第五章 · 渡口",
-    author: "林序",
-    note: "这里适合用长摘录试一下行距和段间距。"
-  }
-};
-
 const graphemes = typeof Intl.Segmenter === "function"
-  ? new Intl.Segmenter("zh", { granularity: "grapheme" }) : null;
-const sentences = typeof Intl.Segmenter === "function"
-  ? new Intl.Segmenter("zh", { granularity: "sentence" }) : null;
+  ? new Intl.Segmenter(undefined, { granularity: "grapheme" }) : null;
+const sentenceSegmenters = typeof Intl.Segmenter === "function"
+  ? new Map(LANGUAGES.map(language => [language, new Intl.Segmenter(language, { granularity: "sentence" })]))
+  : null;
 const characters = value => graphemes
   ? Array.from(graphemes.segment(value), item => item.segment) : Array.from(value);
 
@@ -46,15 +22,8 @@ const verticalForms = {
   "『": "﹃", "』": "﹄", "（": "︵", "）": "︶", "、": "︑", "。": "︒",
   "，": "︐", "：": "︓", "；": "︔", "！": "︕", "？": "︖"
 };
-const closingPunctuation = /^[、。，．！？；：）】》〉」』”’]/u;
-const openingPunctuation = /[（【《〈「『“‘]$/u;
-
-const sampleDate = new Date(Date.UTC(2026, 11, 2));
-const calendarSample = [
-  String(sampleDate.getUTCDate()),
-  new Intl.DateTimeFormat("zh-CN", { year: "numeric", month: "long", timeZone: "UTC" }).format(sampleDate),
-  new Intl.DateTimeFormat("zh-CN", { weekday: "long", timeZone: "UTC" }).format(sampleDate)
-];
+const closingPunctuation = /^[,.!?;:)\]、。，．！？；：）】》〉」』”’]/u;
+const openingPunctuation = /[(\[（【《〈「『“‘]$/u;
 
 function setFont(context, style, customFonts) {
   const custom = customFonts.get(style.family);
@@ -116,8 +85,9 @@ function textBlock(context, kind, paragraphs, width, style, customFonts, emphasi
     if (index) height += style.paragraphSpacing;
     let highlight;
     if (emphasis && index === emphasizedParagraph) {
+      const sentences = sentenceSegmenters?.get(context.canvas.lang);
       const segments = sentences ? Array.from(sentences.segment(paragraph))
-        : Array.from(paragraph.matchAll(/[^。！？]+[。！？]*/g), match => ({ segment: match[0], index: match.index }));
+        : Array.from(paragraph.matchAll(/[^。！？.!?]+[。！？.!?]*/g), match => ({ segment: match[0], index: match.index }));
       const chosen = emphasis === "first" ? segments[0] : segments.at(-1);
       if (chosen) highlight = [chosen.index, chosen.index + chosen.segment.trimEnd().length];
     }
@@ -141,10 +111,10 @@ function textBlock(context, kind, paragraphs, width, style, customFonts, emphasi
 }
 
 function blocksForSample(context, template, resources, sample, width, includesNote) {
-  const credit = ["《" + sample.book + "》", sample.author];
-  const compactDate = template.layout ? sample.date.slice(-10).replaceAll("/", ".") : sample.date;
+  const credit = [sample.bookTitle, sample.author];
+  const date = template.layout ? sample.compactDate : sample.date;
   const paragraphs = {
-    date: [compactDate], excerpt: sample.excerpt,
+    date: [date], excerpt: sample.excerpt,
     bookCredit: template.layout === "chapterTab" ? [sample.author]
       : template.creditLayout === "inline" ? [credit.join(" · ")] : credit,
     note: includesNote ? [sample.note] : []
@@ -184,7 +154,7 @@ function headerForSample(context, template, resources, sample) {
   if (header === "calendar") {
     const sizes = [Math.min(style.size * 3.35, width * .26), style.size, Math.max(9, style.size * .68)];
     let top = paddingY;
-    const labels = calendarSample.map((text, index) => {
+    const labels = sample.calendar.map((text, index) => {
       const size = sizes[index];
       const height = Math.ceil(size * 1.22);
       const label = { text, size, x: width / 2, y: top + height / 2, width: column };
@@ -192,10 +162,10 @@ function headerForSample(context, template, resources, sample) {
       return label;
     });
     const ruleY = top + 11;
-    return { kind: header, style, labels, spoken: calendarSample, height: ruleY + 1, ruleY };
+    return { kind: header, style, labels, spoken: sample.calendar, height: ruleY + 1, ruleY };
   }
 
-  const spoken = ["《" + sample.book + "》", sample.author].filter(Boolean);
+  const spoken = [sample.bookTitle, sample.author];
   const groups = spoken.map(characters);
   const inset = Math.min(68, Math.max(24, paddingY));
   const cell = Math.max(style.size * 1.2, style.size * style.lineHeight + style.letterSpacing);
@@ -451,11 +421,14 @@ function paintText(context, box, resources, x, top, width, accent) {
   }
 }
 
-export function renderCard(canvas, template, resources, { sample = "short", includesNote = false, thumbnail = false } = {}) {
+export function renderCard(canvas, template, resources, {
+  sample = "short", includesNote = false, thumbnail = false, language = SOURCE_LANGUAGE
+} = {}) {
   const paper = template.canvas;
   const width = paper.width;
+  canvas.lang = language;
   const context = canvas.getContext("2d", { alpha: false });
-  const shown = samples[sample];
+  const shown = previewSample(language, sample);
   const leading = leadingColumnWidth(width, template.layout);
   const column = width - leading - 2 * paper.paddingX;
   const header = headerForSample(context, template, resources, shown);
@@ -515,15 +488,15 @@ export function renderCard(canvas, template, resources, { sample = "short", incl
     canvas.style.width = width + "px";
     const rail = template.layout === "chapterTab" ? [shown.book, shown.chapter] : [];
     const text = [...rail, ...(header?.spoken ?? []), ...boxes.flatMap(box => box.paragraphs ?? [])];
-    canvas.setAttribute("aria-label", "示例书摘 · " + text.join(" "));
+    canvas.setAttribute("aria-label", translate(language, "previewDescription", { text: text.join(" ") }));
   }
   return { width, height };
 }
 
-export async function thumbnailFor(template, resources, includesNote) {
+export async function thumbnailFor(template, resources, options) {
   const canvas = document.createElement("canvas");
-  renderCard(canvas, template, resources, { thumbnail: true, includesNote });
+  renderCard(canvas, template, resources, { ...options, thumbnail: true });
   return new Promise((resolve, reject) => {
-    canvas.toBlob(blob => blob ? resolve(blob) : reject(new Error("无法生成模板预览图。")), "image/png");
+    canvas.toBlob(blob => blob ? resolve(blob) : reject(new StudioError("error.previewImage")), "image/png");
   });
 }

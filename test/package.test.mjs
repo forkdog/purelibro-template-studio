@@ -7,6 +7,7 @@ import {
 } from "../docs/src/manifest.mjs";
 import { identifyPaperPreset, PAPER_PRESETS } from "../docs/src/paper-presets.mjs";
 import { styleForTheme, TEMPLATE_THEMES } from "../docs/src/themes.mjs";
+import { SOURCE_LANGUAGE, translate } from "../docs/src/localization.mjs";
 import { unzipSync, zipSync } from "../docs/vendor/fflate.mjs";
 
 const text = new TextEncoder();
@@ -19,7 +20,7 @@ test("starts with a plain draft and leaves Margin Notes out of the theme picker"
   assert.equal(draft.canvas.background, "#FFFFFF");
   assert.equal(draft.canvas.frame, false);
   assert.deepEqual(draft.blocks.filter(block => block.enabled).map(block => block.type), ["excerpt", "bookCredit", "note"]);
-  assert.ok(!TEMPLATE_THEMES.some(theme => theme.name === "页边札记"));
+  assert.ok(!TEMPLATE_THEMES.some(theme => translate(SOURCE_LANGUAGE, "theme." + theme.id) === "页边札记"));
 });
 
 test("exports the PureLibro v1 manifest and restores editable settings", async () => {
@@ -96,7 +97,8 @@ test("round-trips every theme including its header, canvas, typography and backg
       excerptAlignment: style.typography.excerpt.alignment
     }));
     blockOrders.add(blockOrder);
-    const draft = { ...newTemplate(), ...style, name: theme.name };
+    const name = translate(SOURCE_LANGUAGE, "theme." + theme.id);
+    const draft = { ...newTemplate(), ...style, name };
     let background = null;
     const filename = theme.image ?? theme.paper;
     if (filename) {
@@ -105,7 +107,7 @@ test("round-trips every theme including its header, canvas, typography and backg
       background = new File([bytes], filename, { type: theme.image ? "image/jpeg" : "image/png" });
     }
     const bytes = await writePackage({ ...packageData(draft), background });
-    const restored = await readPackage(new File([bytes], theme.name + ".purelibroexcerpt"));
+    const restored = await readPackage(new File([bytes], name + ".purelibroexcerpt"));
     assert.equal(restored.template.version, TEMPLATE_VERSION);
     assert.deepEqual(restored.template, draft);
     assert.equal(restored.background?.name, filename);

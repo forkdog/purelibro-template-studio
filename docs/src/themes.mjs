@@ -1,9 +1,8 @@
-import { newTemplate, normalizeTemplate } from "./manifest.mjs?v=04c354447011";
+import { newTemplate, normalizeTemplate } from "./manifest.mjs?v=b93311aa5bf4";
 
 export const TEMPLATE_THEMES = [
   {
-    name: "划线手稿",
-    caption: "保留整段摘录，给重点句加红线",
+    id: "manuscript",
     layout: "manuscript",
     paper: "paper-fine-grain.png",
     canvas: {
@@ -20,8 +19,7 @@ export const TEMPLATE_THEMES = [
     }
   },
   {
-    name: "章节侧签",
-    caption: "左栏竖排书名与章名，右栏排正文",
+    id: "chapterTab",
     layout: "chapterTab",
     canvas: {
       width: 400, paddingX: 25, paddingY: 26, blockSpacing: 19,
@@ -35,8 +33,7 @@ export const TEMPLATE_THEMES = [
     }
   },
   {
-    name: "横版明信片",
-    caption: "左图右文，出处放在右下角",
+    id: "postcard",
     layout: "postcard",
     image: "misty-estuary.jpg",
     canvas: {
@@ -53,8 +50,7 @@ export const TEMPLATE_THEMES = [
     }
   },
   {
-    name: "藏书卡",
-    caption: "书封、书名和作者并排放在页首",
+    id: "bookplate",
     layout: "bookplate",
     canvas: {
       width: 400, paddingX: 25, paddingY: 22, blockSpacing: 15,
@@ -69,8 +65,7 @@ export const TEMPLATE_THEMES = [
     }
   },
   {
-    name: "竖排题签",
-    caption: "书名、作者分列竖排",
+    id: "vertical",
     header: "vertical",
     canvas: {
       width: 432, paddingX: 36, paddingY: 40, blockSpacing: 23,
@@ -88,8 +83,7 @@ export const TEMPLATE_THEMES = [
     }
   },
   {
-    name: "照片封页",
-    caption: "封面大图，书名叠在图上",
+    id: "photo",
     header: "photo",
     image: "misty-estuary.jpg",
     canvas: {
@@ -108,8 +102,7 @@ export const TEMPLATE_THEMES = [
     }
   },
   {
-    name: "一页日历",
-    caption: "大号日期、年月和星期",
+    id: "calendar",
     header: "calendar",
     canvas: {
       width: 432, paddingX: 36, paddingY: 34, blockSpacing: 26,
@@ -124,8 +117,7 @@ export const TEMPLATE_THEMES = [
     }
   },
   {
-    name: "窄幅书签",
-    caption: "竖长画幅，放大引号",
+    id: "bookmark",
     canvas: {
       width: 286, paddingX: 32, paddingY: 36, blockSpacing: 14,
       background: "#22242B", accent: "#D6B892", frame: false
@@ -139,8 +131,7 @@ export const TEMPLATE_THEMES = [
     }
   },
   {
-    name: "横幅金句",
-    caption: "宽幅居中，出处单行",
+    id: "banner",
     canvas: {
       width: 680, paddingX: 48, paddingY: 35, blockSpacing: 20,
       background: "#EDF1F6", accent: "#637B96", frame: false
@@ -158,8 +149,7 @@ export const TEMPLATE_THEMES = [
     }
   },
   {
-    name: "书名扉页",
-    caption: "书名置顶，分隔正文",
+    id: "titlePage",
     canvas: {
       width: 446, paddingX: 42, paddingY: 38, blockSpacing: 16,
       background: "#FEFCF7", accent: "#617A86", frame: false
@@ -174,8 +164,7 @@ export const TEMPLATE_THEMES = [
     }
   },
   {
-    name: "留白诗笺",
-    caption: "居中排版，上下宽留白",
+    id: "poem",
     paper: "paper-xuan-fibers.png",
     canvas: {
       width: 440, paddingX: 58, paddingY: 76, blockSpacing: 30,
@@ -193,8 +182,7 @@ export const TEMPLATE_THEMES = [
     }
   },
   {
-    name: "摘录与批注",
-    caption: "分隔摘录和阅读笔记",
+    id: "annotation",
     previewNote: true,
     canvas: {
       width: 458, paddingX: 38, paddingY: 36, blockSpacing: 16,

@@ -1,3 +1,5 @@
+import { SOURCE_LANGUAGE, StudioError, translate } from "./localization.mjs?v=1419425949dd";
+
 export const TEMPLATE_TYPE = "purelibro.excerpt-template";
 export const TEMPLATE_VERSION = 1;
 export const HEADERS = Object.freeze({ vertical: "bookCredit", photo: "bookCredit", calendar: "date" });
@@ -15,19 +17,19 @@ export const LIMITS = Object.freeze({
 });
 
 export const BLOCKS = Object.freeze({
-  date: { label: "日期", symbol: "◷" },
-  quotation: { label: "引号", symbol: "“" },
-  excerpt: { label: "摘录正文", symbol: "文" },
-  divider: { label: "分隔线", symbol: "—" },
-  bookCredit: { label: "书名与作者", symbol: "▤" },
-  note: { label: "笔记", symbol: "✎" }
+  date: { labelKey: "date", symbol: "◷" },
+  quotation: { labelKey: "quotation", symbol: "“" },
+  excerpt: { labelKey: "excerpt", symbol: "¶" },
+  divider: { labelKey: "divider", symbol: "—" },
+  bookCredit: { labelKey: "bookCredit", symbol: "▤" },
+  note: { labelKey: "note", symbol: "✎" }
 });
 export const TEXT_BLOCKS = ["excerpt", "date", "bookCredit", "note"];
 export const BUILTIN_FONTS = Object.freeze({
-  song: "宋体",
-  sans: "无衬线",
-  kai: "楷体",
-  brush: "行楷"
+  song: "font.song",
+  sans: "font.sans",
+  kai: "font.kai",
+  brush: "font.brush"
 });
 export const IMAGE_TYPES = Object.freeze({
   png: "image/png",
@@ -73,7 +75,7 @@ export function defaultTextStyle(kind) {
   };
 }
 
-export function newTemplate() {
+export function newTemplate(name = translate(SOURCE_LANGUAGE, "untitledTemplate")) {
   const typography = Object.fromEntries(TEXT_BLOCKS.map(kind => [kind, defaultTextStyle(kind)]));
   Object.assign(typography.excerpt, { size: 22, lineHeight: 1.75, paragraphSpacing: 14, indent: 1 });
   Object.assign(typography.date, { color: "#78604C", letterSpacing: 1 });
@@ -83,7 +85,7 @@ export function newTemplate() {
     type: TEMPLATE_TYPE,
     version: TEMPLATE_VERSION,
     id: "studio." + crypto.randomUUID(),
-    name: "未命名模板",
+    name,
     author: "",
     canvas: { ...nativeCanvas, background: "#FFFFFF", accent: "#333333" },
     blocks: Object.keys(BLOCKS).map(type => ({ type, enabled: enabledBlocks.includes(type) })),
@@ -92,30 +94,30 @@ export function newTemplate() {
   };
 }
 
-function object(value, label) {
+function object(value, fieldKey) {
   if (!value || typeof value !== "object" || Array.isArray(value)) {
-    throw new Error(label + "格式无效。");
+    throw new StudioError("error.invalidObject", fieldKey);
   }
   return value;
 }
 
-function ranged(value, label, [min, max]) {
-  if (!Number.isFinite(value) || value < min || value > max) throw new Error(label + "超出模板格式支持的范围。");
+function ranged(value, fieldKey, [min, max]) {
+  if (!Number.isFinite(value) || value < min || value > max) throw new StudioError("error.range", fieldKey);
   return value;
 }
 
-function choice(value, choices, label) {
-  if (!choices.includes(value)) throw new Error(label + "包含不支持的选项。");
+function choice(value, choices, fieldKey) {
+  if (!choices.includes(value)) throw new StudioError("error.choice", fieldKey);
   return value;
 }
 
-function flag(value, label) {
-  if (typeof value !== "boolean") throw new Error(label + "设置无效。");
+function flag(value, fieldKey) {
+  if (typeof value !== "boolean") throw new StudioError("error.flag", fieldKey);
   return value;
 }
 
 function color(value) {
-  if (typeof value !== "string" || !/^#[\da-fA-F]{6}$/.test(value)) throw new Error("模板包含无效的颜色。");
+  if (typeof value !== "string" || !/^#[\da-fA-F]{6}$/.test(value)) throw new StudioError("error.color");
   return value.toUpperCase();
 }
 
@@ -125,19 +127,19 @@ function textLength(value) {
 
 export function templateName(value) {
   if (typeof value !== "string" || !value.trim() || textLength(value) > 80) {
-    throw new Error("请输入模板名称，最多 80 个字。");
+    throw new StudioError("error.templateName");
   }
   return value.trim();
 }
 
 function templateAuthor(value) {
-  if (typeof value !== "string" || textLength(value) > 80) throw new Error("作者名称最多 80 个字。");
+  if (typeof value !== "string" || textLength(value) > 80) throw new StudioError("error.authorName");
   return value.trim();
 }
 
-function boundedID(value, limit, label) {
+function boundedID(value, limit, fieldKey) {
   if (typeof value !== "string" || !value || encoder.encode(value).length > limit) {
-    throw new Error(label + "无效。");
+    throw new StudioError("error.identifier", fieldKey);
   }
   return value;
 }
@@ -159,23 +161,23 @@ export function validPath(path, root) {
 
 function assetPath(path, types) {
   if (!validPath(path, "assets") || !Object.hasOwn(types, fileExtension(path))) {
-    throw new Error("模板的图片或字体文件路径无效。");
+    throw new StudioError("error.assetPath");
   }
   return path;
 }
 
 function normalizeAssets(value) {
-  const source = object(value ?? {}, "素材");
+  const source = object(value ?? {}, "field.assets");
   const assets = {};
   if (source.image != null) assets.image = assetPath(source.image, IMAGE_TYPES);
   if (source.preview != null) assets.preview = assetPath(source.preview, IMAGE_TYPES);
 
-  const fonts = Object.entries(object(source.fonts ?? {}, "字体表"));
-  if (fonts.length > LIMITS.fonts) throw new Error("每份模板最多包含 8 个自定义字体。");
+  const fonts = Object.entries(object(source.fonts ?? {}, "field.fontMap"));
+  if (fonts.length > LIMITS.fonts) throw new StudioError("error.maxFonts");
   if (fonts.length) {
     assets.fonts = Object.fromEntries(fonts.map(([id, path]) => {
-      boundedID(id, 80, "字体标识");
-      if (Object.hasOwn(BUILTIN_FONTS, id)) throw new Error("自定义字体标识与系统字体冲突。");
+      boundedID(id, 80, "field.fontID");
+      if (Object.hasOwn(BUILTIN_FONTS, id)) throw new StudioError("error.fontIDConflict");
       return [id, assetPath(path, FONT_TYPES)];
     }));
   }
@@ -189,7 +191,7 @@ export function assetReferences(assets = {}) {
   const add = (path, limit) => {
     if (!path) return;
     const key = path.normalize("NFC").toLowerCase();
-    if (canonicalPaths.has(key) && canonicalPaths.get(key) !== path) throw new Error("模板包含冲突的素材文件名。");
+    if (canonicalPaths.has(key) && canonicalPaths.get(key) !== path) throw new StudioError("error.assetNameConflict");
     canonicalPaths.set(key, path);
     references.set(path, limit);
   };
@@ -216,49 +218,49 @@ export function placesImageOutsideBody(template) {
 function normalizeCanvas(source, layout) {
   const canvas = { ...nativeCanvas };
   for (const [key, range] of Object.entries(NUMERIC_CANVAS)) {
-    if (source[key] != null) canvas[key] = ranged(source[key], "画布尺寸或间距", range);
+    if (source[key] != null) canvas[key] = ranged(source[key], "field.canvasGeometry", range);
   }
   if (canvas.width - leadingColumnWidth(canvas.width, layout) - 2 * canvas.paddingX < 160) {
-    throw new Error("正文宽度至少需要 160，请调整画布和左右留白。");
+    throw new StudioError("error.bodyWidth");
   }
   for (const key of ["background", "accent"]) {
     if (source[key] != null) canvas[key] = color(source[key]);
   }
-  if (source.texture != null) canvas.texture = choice(source.texture, ["plain", "ruled", "grid"], "纸纹");
-  if (source.imageMode != null) canvas.imageMode = choice(source.imageMode, ["cover", "width", "tile"], "图片铺设方式");
-  if (source.frame != null) canvas.frame = flag(source.frame, "边框");
+  if (source.texture != null) canvas.texture = choice(source.texture, ["plain", "ruled", "grid"], "texture");
+  if (source.imageMode != null) canvas.imageMode = choice(source.imageMode, ["cover", "width", "tile"], "imagePlacement");
+  if (source.frame != null) canvas.frame = flag(source.frame, "frame");
   return canvas;
 }
 
 function normalizeStyle(source, kind, fonts) {
   const style = defaultTextStyle(kind);
   for (const [key, range] of Object.entries(NUMERIC_TEXT)) {
-    if (source[key] != null) style[key] = ranged(source[key], "文字样式", range);
+    if (source[key] != null) style[key] = ranged(source[key], "field.textStyle", range);
   }
   if (source.family != null) {
     if (typeof source.family !== "string" || (!Object.hasOwn(BUILTIN_FONTS, source.family) && !Object.hasOwn(fonts, source.family))) {
-      throw new Error("模板引用的字体没有打包在文件中。");
+      throw new StudioError("error.missingFont");
     }
     style.family = source.family;
   }
   if (source.color != null) style.color = color(source.color);
-  if (source.weight != null) style.weight = choice(source.weight, ["400", "500", "700"], "字重");
-  if (source.alignment != null) style.alignment = choice(source.alignment, ["left", "center", "right", "justify"], "对齐");
-  if (source.italic != null) style.italic = flag(source.italic, "斜体");
+  if (source.weight != null) style.weight = choice(source.weight, ["400", "500", "700"], "fontWeight");
+  if (source.alignment != null) style.alignment = choice(source.alignment, ["left", "center", "right", "justify"], "alignment");
+  if (source.italic != null) style.italic = flag(source.italic, "italic");
   return style;
 }
 
 function normalizeBlocks(source) {
-  if (!Array.isArray(source) || source.length > Object.keys(BLOCKS).length) throw new Error("模板区块无效。");
+  if (!Array.isArray(source) || source.length > Object.keys(BLOCKS).length) throw new StudioError("error.blocks");
   const seen = new Set();
   const blocks = source.map(block => {
-    const { type, enabled } = object(block, "区块");
-    if (!Object.hasOwn(BLOCKS, type) || seen.has(type)) throw new Error("模板含有重复或未知的区块。");
+    const { type, enabled } = object(block, "field.block");
+    if (!Object.hasOwn(BLOCKS, type) || seen.has(type)) throw new StudioError("error.blockConflict");
     seen.add(type);
-    const visible = enabled == null ? true : flag(enabled, "区块显隐");
+    const visible = enabled == null ? true : flag(enabled, "field.blockVisibility");
     return { type, enabled: type === "note" || visible };
   });
-  if (!blocks.some(block => block.type === "excerpt" && block.enabled)) throw new Error("模板必须启用摘录正文。");
+  if (!blocks.some(block => block.type === "excerpt" && block.enabled)) throw new StudioError("error.requiredExcerpt");
   if (!seen.has("note")) blocks.push({ type: "note", enabled: true });
   for (const type of Object.keys(BLOCKS)) {
     if (type !== "note" && !seen.has(type)) blocks.push({ type, enabled: false });
@@ -267,20 +269,20 @@ function normalizeBlocks(source) {
 }
 
 export function normalizeTemplate(raw) {
-  const source = object(raw, "模板");
-  if (source.type !== TEMPLATE_TYPE) throw new Error("请选择一个 PureLibro 书摘模板。");
-  if (source.version !== TEMPLATE_VERSION) throw new Error("这份模板的格式版本不受支持。");
-  if (source.header != null && source.layout != null) throw new Error("模板只能指定一种卡片结构。");
-  const header = source.header == null ? undefined : choice(source.header, Object.keys(HEADERS), "页眉");
-  const layout = source.layout == null ? undefined : choice(source.layout, LAYOUTS, "卡片结构");
-  const emphasis = layout === "manuscript" ? choice(source.emphasis ?? "last", ["first", "last"], "划线句子") : undefined;
-  if (!emphasis && source.emphasis != null) throw new Error("只有划线手稿使用划线句子设置。");
+  const source = object(raw, "template");
+  if (source.type !== TEMPLATE_TYPE) throw new StudioError("error.templateType");
+  if (source.version !== TEMPLATE_VERSION) throw new StudioError("error.templateVersion");
+  if (source.header != null && source.layout != null) throw new StudioError("error.structureConflict");
+  const header = source.header == null ? undefined : choice(source.header, Object.keys(HEADERS), "field.header");
+  const layout = source.layout == null ? undefined : choice(source.layout, LAYOUTS, "cardStructure");
+  const emphasis = layout === "manuscript" ? choice(source.emphasis ?? "last", ["first", "last"], "emphasisSentence") : undefined;
+  if (!emphasis && source.emphasis != null) throw new StudioError("error.emphasisStructure");
   const assets = normalizeAssets(source.assets);
-  const rawStyles = object(source.typography ?? {}, "文字样式");
-  if (Object.keys(rawStyles).some(key => !TEXT_BLOCKS.includes(key))) throw new Error("模板包含未知的文字区块。");
+  const rawStyles = object(source.typography ?? {}, "field.textStyle");
+  if (Object.keys(rawStyles).some(key => !TEXT_BLOCKS.includes(key))) throw new StudioError("error.unknownTextBlock");
   const typography = Object.fromEntries(TEXT_BLOCKS.map(kind => [
     kind,
-    normalizeStyle(Object.hasOwn(rawStyles, kind) ? object(rawStyles[kind], "文字区块") : {}, kind, assets.fonts ?? {})
+    normalizeStyle(Object.hasOwn(rawStyles, kind) ? object(rawStyles[kind], "textBlock") : {}, kind, assets.fonts ?? {})
   ]));
   return {
     type: TEMPLATE_TYPE,
@@ -288,12 +290,12 @@ export function normalizeTemplate(raw) {
     ...(header ? { header } : {}),
     ...(layout ? { layout } : {}),
     ...(emphasis ? { emphasis } : {}),
-    id: boundedID(source.id, 128, "模板标识"),
+    id: boundedID(source.id, 128, "field.templateID"),
     name: templateName(source.name),
     author: templateAuthor(source.author ?? ""),
-    canvas: normalizeCanvas(object(source.canvas, "画布"), layout),
+    canvas: normalizeCanvas(object(source.canvas, "canvas"), layout),
     blocks: normalizeBlocks(source.blocks),
-    creditLayout: choice(source.creditLayout ?? "inline", ["inline", "stacked"], "书名与作者排布"),
+    creditLayout: choice(source.creditLayout ?? "inline", ["inline", "stacked"], "field.creditLayout"),
     typography,
     assets
   };

@@ -1,4 +1,5 @@
-import { readPackage, writePackage } from "./archive.mjs?v=d6f2b9b3f575";
+import { StudioError } from "./localization.mjs?v=1419425949dd";
+import { readPackage, writePackage } from "./archive.mjs?v=24a450daff71";
 
 self.addEventListener("message", async ({ data }) => {
   try {
@@ -9,6 +10,8 @@ self.addEventListener("message", async ({ data }) => {
       self.postMessage({ result }, [result.buffer]);
     }
   } catch (error) {
-    self.postMessage({ error: error.message || "无法处理模板文件。" });
+    const message = error instanceof StudioError
+      ? { key: error.key, fieldKey: error.fieldKey } : { key: "error.archiveOperation" };
+    self.postMessage({ error: message });
   }
 });
