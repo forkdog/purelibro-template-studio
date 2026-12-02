@@ -1,12 +1,12 @@
 import {
   BLOCKS, TEXT_BLOCKS, BUILTIN_FONTS, IMAGE_TYPES, LIMITS, NUMERIC_TEXT, NUMERIC_CANVAS,
-  LAYOUTS, TEMPLATE_VERSION, TEMPLATE_HEADER_VERSION, TEMPLATE_LAYOUT_VERSION, fixedTextBlock, leadingColumnWidth,
+  LAYOUTS, fixedTextBlock, leadingColumnWidth,
   placesImageOutsideBody, defaultTextStyle, fileExtension, newTemplate, safeFileName, templateName
-} from "./manifest.mjs?v=1f7481e32bfc";
-import { checkBackground, checkFont, readPackage, writePackage } from "./archive.mjs?v=e19d15dc3400";
+} from "./manifest.mjs?v=04c354447011";
+import { checkBackground, checkFont, readPackage, writePackage } from "./archive.mjs?v=d6f2b9b3f575";
 import { PAPER_PRESETS, fetchPaperPreset, identifyPaperPreset } from "./paper-presets.mjs";
-import { renderCard, thumbnailFor } from "./preview.mjs?v=e7addc30c63e";
-import { styleForTheme, TEMPLATE_THEMES } from "./themes.mjs?v=da35d67698f0";
+import { renderCard, thumbnailFor } from "./preview.mjs?v=038fb5958d60";
+import { styleForTheme, TEMPLATE_THEMES } from "./themes.mjs?v=32ce64cc59d2";
 
 const byID = id => document.getElementById(id);
 const all = selector => Array.from(document.querySelectorAll(selector));
@@ -18,6 +18,7 @@ const fields = {
   text: all("[data-text]"), paper: all("[data-canvas]"),
   texture: byID("paper-texture"), imageMode: byID("image-mode"),
   preview: byID("preview"), previewSize: byID("preview-size"), note: byID("show-note"),
+  previewImage: byID("preview-image"),
   tabs: all("[data-tab]"), samples: all("[data-sample]"), alignment: all("[data-align]"),
   status: byID("status"), open: byID("open-template"), export: byID("export-template"),
   chooseTheme: byID("choose-theme"), themeDialog: byID("theme-dialog"), themeGrid: byID("theme-grid"),
@@ -224,11 +225,14 @@ function syncImageFields() {
   const image = resources.background;
   const preset = photo ? null : PAPER_PRESETS.get(image?.preset);
   const name = preset?.label ?? image?.file.name;
+  const action = (image ? "替换" : "导入") + imageLabel();
   fields.texture.value = preset ? image.preset : template.canvas.texture;
   byID("paper-presets").hidden = photo;
   byID("paper-presets").disabled = photo;
   byID("accent-label").textContent = template.layout === "postcard" ? "照片栏底色" : photo ? "封面底色" : "装饰色";
-  byID("image-action").textContent = (image ? "替换" : "导入") + imageLabel();
+  fields.previewImage.hidden = !photo;
+  fields.previewImage.textContent = action;
+  byID("image-action").textContent = action;
   byID("image-name").textContent = name ?? "PNG / JPG / WebP";
   byID("image-name").title = name ?? "";
   byID("remove-image").textContent = preset ? "移除纸纹" : "移除" + imageLabel();
@@ -400,7 +404,7 @@ async function loadFont(file) {
 async function runArchive(action, input) {
   let worker;
   try {
-    worker = new Worker(new URL("./archive-worker.mjs?v=6412d4e7bb49", import.meta.url), { type: "module" });
+    worker = new Worker(new URL("./archive-worker.mjs?v=61c0536adda0", import.meta.url), { type: "module" });
     const reply = await new Promise((resolve, reject) => {
       worker.onmessage = ({ data }) => resolve(data);
       worker.onerror = event => { event.preventDefault(); reject(event); };
@@ -420,7 +424,7 @@ async function runArchive(action, input) {
 async function withFiles(message, work) {
   if (busy) return;
   busy = true;
-  const controls = [fields.open, fields.export, fields.chooseTheme, fields.texture, byID("choose-font"),
+  const controls = [fields.open, fields.export, fields.chooseTheme, fields.previewImage, fields.texture, byID("choose-font"),
                     byID("choose-image"), byID("choose-license"), byID("remove-font"), byID("remove-image")];
   controls.forEach(control => { control.disabled = true; });
   notice(message);
@@ -557,9 +561,7 @@ async function exportTemplate() {
   link.click();
   link.remove();
   setTimeout(() => URL.revokeObjectURL(url), 30_000);
-  notice(snapshot.version > TEMPLATE_VERSION
-    ? "模板已导出，需使用支持新版书摘模板的 PureLibro 导入。"
-    : "模板已导出，可在 PureLibro 的「书摘模板」中导入。");
+  notice("模板已导出，可在 PureLibro 的「书摘模板」中导入。");
 }
 
 for (const kind of TEXT_BLOCKS) fields.textBlock.append(option(BLOCKS[kind].label, kind));
@@ -577,11 +579,9 @@ fields.structure.addEventListener("change", () => {
   delete template.emphasis;
   if (LAYOUTS.includes(selected)) {
     template.layout = selected;
-    template.version = TEMPLATE_LAYOUT_VERSION;
     if (selected === "manuscript") template.emphasis = "last";
-  } else {
-    template.version = selected ? TEMPLATE_HEADER_VERSION : TEMPLATE_VERSION;
-    if (selected) template.header = selected;
+  } else if (selected) {
+    template.header = selected;
   }
   template.canvas.paddingX = Math.min(template.canvas.paddingX, maxHorizontalPadding(template.canvas.width));
   syncTemplate();
@@ -626,16 +626,18 @@ fields.tabs.forEach((tab, index) => {
 });
 
 chooseFile("open-template", fields.templateFile, ([file]) => withFiles("正在读取模板…", () => openTemplate(file)));
-chooseFile("choose-image", fields.imageFile, ([file]) => withFiles("正在读取背景图…", async () => {
+fields.previewImage.addEventListener("click", () => fields.imageFile.click());
+chooseFile("choose-image", fields.imageFile, ([file]) => withFiles("正在读取" + imageLabel() + "…", async () => {
   const background = await loadBackground(file);
   if (!placesImageOutsideBody(template) && (!resources.background || resources.background.preset)) {
     template.canvas.imageMode = "width";
     fields.imageMode.value = "width";
   }
+  const action = resources.background ? "已替换" : "已导入";
   resources.background = background;
   syncImageFields();
   queueRender();
-  notice("已导入" + imageLabel() + "。");
+  notice(action + imageLabel() + "。");
 }));
 chooseFile("choose-font", fields.fontFile, ([file]) => withFiles("正在读取字体…", async () => {
   if (resources.fonts.size >= LIMITS.fonts) throw new Error("每份模板最多可添加 8 个自定义字体，请先移除一个字体。");

@@ -1,7 +1,5 @@
 export const TEMPLATE_TYPE = "purelibro.excerpt-template";
 export const TEMPLATE_VERSION = 1;
-export const TEMPLATE_HEADER_VERSION = 2;
-export const TEMPLATE_LAYOUT_VERSION = 3;
 export const HEADERS = Object.freeze({ vertical: "bookCredit", photo: "bookCredit", calendar: "date" });
 export const LAYOUTS = Object.freeze(["manuscript", "chapterTab", "postcard", "bookplate"]);
 export const MiB = 1024 * 1024;
@@ -80,14 +78,15 @@ export function newTemplate() {
   Object.assign(typography.excerpt, { size: 22, lineHeight: 1.75, paragraphSpacing: 14, indent: 1 });
   Object.assign(typography.date, { color: "#78604C", letterSpacing: 1 });
   Object.assign(typography.bookCredit, { family: "song", color: "#69503D" });
+  const enabledBlocks = ["excerpt", "bookCredit", "note"];
   return {
     type: TEMPLATE_TYPE,
     version: TEMPLATE_VERSION,
     id: "studio." + crypto.randomUUID(),
-    name: "页边札记",
+    name: "未命名模板",
     author: "",
-    canvas: { ...nativeCanvas, background: "#F5EBD9", accent: "#9B795F", frame: true },
-    blocks: Object.keys(BLOCKS).map(type => ({ type, enabled: true })),
+    canvas: { ...nativeCanvas, background: "#FFFFFF", accent: "#333333" },
+    blocks: Object.keys(BLOCKS).map(type => ({ type, enabled: enabledBlocks.includes(type) })),
     creditLayout: "stacked",
     typography
   };
@@ -270,15 +269,10 @@ function normalizeBlocks(source) {
 export function normalizeTemplate(raw) {
   const source = object(raw, "模板");
   if (source.type !== TEMPLATE_TYPE) throw new Error("请选择一个 PureLibro 书摘模板。");
-  if (![TEMPLATE_VERSION, TEMPLATE_HEADER_VERSION, TEMPLATE_LAYOUT_VERSION].includes(source.version)) {
-    throw new Error("这份模板使用了制作页暂不支持的格式版本。");
-  }
-  const header = source.version === TEMPLATE_HEADER_VERSION
-    ? choice(source.header, Object.keys(HEADERS), "页眉") : undefined;
-  if (!header && source.header != null) throw new Error("此模板需要新版格式才能使用页眉。");
-  const layout = source.version === TEMPLATE_LAYOUT_VERSION
-    ? choice(source.layout, LAYOUTS, "卡片结构") : undefined;
-  if (!layout && source.layout != null) throw new Error("此模板需要新版格式才能使用卡片结构。");
+  if (source.version !== TEMPLATE_VERSION) throw new Error("这份模板的格式版本不受支持。");
+  if (source.header != null && source.layout != null) throw new Error("模板只能指定一种卡片结构。");
+  const header = source.header == null ? undefined : choice(source.header, Object.keys(HEADERS), "页眉");
+  const layout = source.layout == null ? undefined : choice(source.layout, LAYOUTS, "卡片结构");
   const emphasis = layout === "manuscript" ? choice(source.emphasis ?? "last", ["first", "last"], "划线句子") : undefined;
   if (!emphasis && source.emphasis != null) throw new Error("只有划线手稿使用划线句子设置。");
   const assets = normalizeAssets(source.assets);
@@ -290,7 +284,7 @@ export function normalizeTemplate(raw) {
   ]));
   return {
     type: TEMPLATE_TYPE,
-    version: source.version,
+    version: TEMPLATE_VERSION,
     ...(header ? { header } : {}),
     ...(layout ? { layout } : {}),
     ...(emphasis ? { emphasis } : {}),

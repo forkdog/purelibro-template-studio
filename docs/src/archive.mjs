@@ -2,7 +2,7 @@ import { unzipSync, zipSync } from "../vendor/fflate.mjs";
 import {
   LIMITS, FONT_TYPES, IMAGE_TYPES, assetReferences, fileExtension, fileName,
   normalizeTemplate, safeFileName, validPath
-} from "./manifest.mjs?v=1f7481e32bfc";
+} from "./manifest.mjs?v=04c354447011";
 
 const manifestPath = "manifest.json";
 const utf8 = new TextEncoder();

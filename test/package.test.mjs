@@ -3,7 +3,7 @@ import { readFile } from "node:fs/promises";
 import test from "node:test";
 import { readPackage, writePackage } from "../docs/src/archive.mjs";
 import {
-  newTemplate, normalizeTemplate, TEMPLATE_HEADER_VERSION, TEMPLATE_LAYOUT_VERSION, TEMPLATE_TYPE
+  newTemplate, normalizeTemplate, TEMPLATE_TYPE, TEMPLATE_VERSION
 } from "../docs/src/manifest.mjs";
 import { identifyPaperPreset, PAPER_PRESETS } from "../docs/src/paper-presets.mjs";
 import { styleForTheme, TEMPLATE_THEMES } from "../docs/src/themes.mjs";
@@ -12,6 +12,15 @@ import { unzipSync, zipSync } from "../docs/vendor/fflate.mjs";
 const text = new TextEncoder();
 const packageData = template => ({ template, background: null, fonts: new Map(), preview: null, licenses: [] });
 const archiveFile = entries => new File([zipSync(entries)], "模板.purelibroexcerpt");
+
+test("starts with a plain draft and leaves Margin Notes out of the theme picker", () => {
+  const draft = normalizeTemplate(newTemplate());
+  assert.equal(draft.name, "未命名模板");
+  assert.equal(draft.canvas.background, "#FFFFFF");
+  assert.equal(draft.canvas.frame, false);
+  assert.deepEqual(draft.blocks.filter(block => block.enabled).map(block => block.type), ["excerpt", "bookCredit", "note"]);
+  assert.ok(!TEMPLATE_THEMES.some(theme => theme.name === "页边札记"));
+});
 
 test("exports the PureLibro v1 manifest and restores editable settings", async () => {
   const draft = newTemplate();
@@ -59,7 +68,7 @@ test("packages the referenced font, background, preview, and license bytes", asy
   assert.equal(await restored.licenses[0].text(), "license bytes");
 });
 
-test("restores bundled paper presets as v1 background images", async () => {
+test("restores bundled paper presets as background images", async () => {
   for (const name of PAPER_PRESETS.keys()) {
     const image = await readFile(new URL("../docs/assets/paper/" + name, import.meta.url));
     const draft = newTemplate();
@@ -97,6 +106,7 @@ test("round-trips every theme including its header, canvas, typography and backg
     }
     const bytes = await writePackage({ ...packageData(draft), background });
     const restored = await readPackage(new File([bytes], theme.name + ".purelibroexcerpt"));
+    assert.equal(restored.template.version, TEMPLATE_VERSION);
     assert.deepEqual(restored.template, draft);
     assert.equal(restored.background?.name, filename);
     if (theme.paper) {
@@ -108,32 +118,42 @@ test("round-trips every theme including its header, canvas, typography and backg
   assert.ok(blockOrders.size >= 5);
 });
 
-test("requires a recognized header in v2 and keeps regular layouts in v1", () => {
+test("accepts one card structure", () => {
   const draft = newTemplate();
-  const current = { ...draft, version: TEMPLATE_HEADER_VERSION };
-  assert.equal(normalizeTemplate({ ...current, header: "photo" }).header, "photo");
-  assert.throws(() => normalizeTemplate(current), /页眉/);
-  assert.throws(() => normalizeTemplate({ ...current, header: "unrecognized" }), /页眉/);
-  assert.throws(() => normalizeTemplate({ ...draft, header: "vertical" }), /新版格式/);
-  assert.equal(normalizeTemplate(draft).version, 1);
+  assert.equal(normalizeTemplate({ ...draft, header: "photo" }).header, "photo");
+  assert.equal(normalizeTemplate({ ...draft, layout: "postcard" }).layout, "postcard");
+  assert.throws(() => normalizeTemplate({ ...draft, header: "photo", layout: "postcard" }), /一种卡片结构/);
+  assert.throws(() => normalizeTemplate({ ...draft, header: "unrecognized" }), /页眉/);
 });
 
-test("v3 preserves the chosen sentence and validates the remaining body column", async () => {
-  const draft = { ...newTemplate(), version: TEMPLATE_LAYOUT_VERSION, layout: "manuscript" };
+test("rejects packages outside the current format version", async () => {
+  const unsupported = [
+    { version: 2, header: "photo" },
+    { version: 3, layout: "manuscript", emphasis: "first" },
+    { version: 4 }
+  ];
+  for (const structure of unsupported) {
+    const manifest = { ...newTemplate(), ...structure };
+    const file = archiveFile({ "manifest.json": text.encode(JSON.stringify(manifest)) });
+    await assert.rejects(readPackage(file), /版本/);
+  }
+});
+
+test("preserves the chosen sentence and validates the remaining body column", async () => {
+  const draft = { ...newTemplate(), layout: "manuscript" };
   assert.equal(normalizeTemplate(draft).emphasis, "last");
   const bytes = await writePackage(packageData({ ...draft, emphasis: "first" }));
   const { template } = await readPackage(new File([bytes], "手稿.purelibroexcerpt"));
   assert.equal(template.layout, "manuscript");
   assert.equal(template.emphasis, "first");
-  assert.throws(() => normalizeTemplate({ ...draft, version: TEMPLATE_HEADER_VERSION, header: "calendar" }), /卡片结构/);
   assert.throws(() => normalizeTemplate({ ...draft, layout: "chapterTab", emphasis: "first" }), /划线句子/);
   assert.throws(() => normalizeTemplate({ ...draft, layout: "postcard", canvas: { width: 280, paddingX: 5 } }), /正文宽度/);
 });
 
-test("opens a minimal v1 manifest with native defaults", async () => {
+test("opens a minimal manifest with native defaults", async () => {
   const file = archiveFile({
     "manifest.json": text.encode(JSON.stringify({
-      type: TEMPLATE_TYPE, version: 1, id: "outside.editor", name: "素页",
+      type: TEMPLATE_TYPE, version: TEMPLATE_VERSION, id: "outside.editor", name: "素页",
       canvas: {}, blocks: [{ type: "excerpt" }]
     }))
   });

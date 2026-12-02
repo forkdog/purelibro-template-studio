@@ -1,4 +1,4 @@
-import { newTemplate, normalizeTemplate, TEMPLATE_HEADER_VERSION, TEMPLATE_LAYOUT_VERSION } from "./manifest.mjs?v=1f7481e32bfc";
+import { newTemplate, normalizeTemplate } from "./manifest.mjs?v=04c354447011";
 
 export const TEMPLATE_THEMES = [
   {
@@ -123,7 +123,6 @@ export const TEMPLATE_THEMES = [
       note: { color: "#675B50" }
     }
   },
-  { name: "页边札记", caption: "日期开篇，出处靠右" },
   {
     name: "窄幅书签",
     caption: "竖长画幅，放大引号",
@@ -214,14 +213,8 @@ export const TEMPLATE_THEMES = [
 
 export function styleForTheme(theme) {
   const draft = newTemplate();
-  if (theme.header) {
-    draft.header = theme.header;
-    draft.version = TEMPLATE_HEADER_VERSION;
-  }
-  if (theme.layout) {
-    draft.layout = theme.layout;
-    draft.version = TEMPLATE_LAYOUT_VERSION;
-  }
+  if (theme.header) draft.header = theme.header;
+  if (theme.layout) draft.layout = theme.layout;
   Object.assign(draft.canvas, theme.canvas);
   if (theme.paper) draft.canvas.imageMode = "tile";
   if (theme.blocks) draft.blocks = theme.blocks.map(type => ({ type, enabled: true }));
@@ -229,9 +222,9 @@ export function styleForTheme(theme) {
   for (const [kind, style] of Object.entries(theme.typography ?? {})) {
     Object.assign(draft.typography[kind], style);
   }
-  const { version, header, layout, emphasis, canvas, blocks, creditLayout, typography } = normalizeTemplate(draft);
+  const { header, layout, emphasis, canvas, blocks, creditLayout, typography } = normalizeTemplate(draft);
   return {
-    version, ...(header ? { header } : {}), ...(layout ? { layout } : {}), ...(emphasis ? { emphasis } : {}),
+    ...(header ? { header } : {}), ...(layout ? { layout } : {}), ...(emphasis ? { emphasis } : {}),
     canvas, blocks, creditLayout, typography
   };
 }

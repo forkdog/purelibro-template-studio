@@ -1,4 +1,4 @@
-import { HEADERS, fixedTextBlock, leadingColumnWidth, placesImageOutsideBody } from "./manifest.mjs?v=1f7481e32bfc";
+import { HEADERS, fixedTextBlock, leadingColumnWidth, placesImageOutsideBody } from "./manifest.mjs?v=04c354447011";
 
 const fontFamilies = {
   song: '"Songti SC", "Noto Serif CJK SC", SimSun, serif',

@@ -6,8 +6,8 @@
   <meta name="description" content="为 PureLibro 制作书摘模板，调整字形、排版和背景，并导出可导入的模板文件。">
   <meta name="theme-color" content="#f8f7f4">
   <title>书摘模板制作 · PureLibro</title>
-  <link rel="stylesheet" href="./studio.css?v=9f07ef16b2e7">
-  <script type="module" src="./src/studio.mjs?v=611635a78267"></script>
+  <link rel="stylesheet" href="./studio.css?v=50b261199013">
+  <script type="module" src="./src/studio.mjs?v=8ce2ff20dded"></script>
 </head>
 <body>
   <header class="topbar">
@@ -51,7 +51,10 @@
 
     <section class="preview-panel" aria-labelledby="preview-title">
       <div class="preview-bar">
-        <h2 id="preview-title">预览</h2>
+        <div class="preview-heading">
+          <h2 id="preview-title">预览</h2>
+          <button type="button" class="button compact" id="preview-image" hidden>替换图片</button>
+        </div>
         <div class="preview-options">
           <div class="segment" aria-label="示例书摘长度">
             <button type="button" data-sample="short" aria-pressed="true">短摘录</button>
@@ -199,12 +202,9 @@
       </div>
     </aside>
   </main>
-  <dialog class="theme-dialog" id="theme-dialog" aria-labelledby="theme-title" aria-describedby="theme-description">
+  <dialog class="theme-dialog" id="theme-dialog" aria-labelledby="theme-title">
     <div class="theme-dialog-header">
-      <div>
-        <h2 id="theme-title">书摘主题</h2>
-        <p id="theme-description">带有新结构的主题需使用更新版 PureLibro 导入。</p>
-      </div>
+      <h2 id="theme-title">书摘主题</h2>
       <form method="dialog"><button class="button compact" autofocus>关闭</button></form>
     </div>
     <div class="theme-grid" id="theme-grid"></div>
