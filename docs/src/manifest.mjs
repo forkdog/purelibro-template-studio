@@ -1,7 +1,9 @@
 export const TEMPLATE_TYPE = "purelibro.excerpt-template";
 export const TEMPLATE_VERSION = 1;
 export const TEMPLATE_HEADER_VERSION = 2;
+export const TEMPLATE_LAYOUT_VERSION = 3;
 export const HEADERS = Object.freeze({ vertical: "bookCredit", photo: "bookCredit", calendar: "date" });
+export const LAYOUTS = Object.freeze(["manuscript", "chapterTab", "postcard", "bookplate"]);
 export const MiB = 1024 * 1024;
 export const LIMITS = Object.freeze({
   manifest: 64 * 1024,
@@ -198,12 +200,28 @@ export function assetReferences(assets = {}) {
   return references;
 }
 
-function normalizeCanvas(source) {
+export function leadingColumnWidth(width, layout) {
+  if (layout === "chapterTab") return Math.max(62, Math.min(88, Math.floor(width * .2)));
+  if (layout === "postcard") return Math.min(Math.floor(width * .43), width - 160);
+  return 0;
+}
+
+export function fixedTextBlock(template) {
+  return HEADERS[template.header] ?? (template.layout === "bookplate" ? "bookCredit" : null);
+}
+
+export function placesImageOutsideBody(template) {
+  return template.header === "photo" || template.layout === "postcard";
+}
+
+function normalizeCanvas(source, layout) {
   const canvas = { ...nativeCanvas };
   for (const [key, range] of Object.entries(NUMERIC_CANVAS)) {
     if (source[key] != null) canvas[key] = ranged(source[key], "画布尺寸或间距", range);
   }
-  if (canvas.width - 2 * canvas.paddingX < 160) throw new Error("扣除左右留白后，正文宽度至少需要 160。");
+  if (canvas.width - leadingColumnWidth(canvas.width, layout) - 2 * canvas.paddingX < 160) {
+    throw new Error("正文宽度至少需要 160，请调整画布和左右留白。");
+  }
   for (const key of ["background", "accent"]) {
     if (source[key] != null) canvas[key] = color(source[key]);
   }
@@ -252,12 +270,17 @@ function normalizeBlocks(source) {
 export function normalizeTemplate(raw) {
   const source = object(raw, "模板");
   if (source.type !== TEMPLATE_TYPE) throw new Error("请选择一个 PureLibro 书摘模板。");
-  if (![TEMPLATE_VERSION, TEMPLATE_HEADER_VERSION].includes(source.version)) {
+  if (![TEMPLATE_VERSION, TEMPLATE_HEADER_VERSION, TEMPLATE_LAYOUT_VERSION].includes(source.version)) {
     throw new Error("这份模板使用了制作页暂不支持的格式版本。");
   }
   const header = source.version === TEMPLATE_HEADER_VERSION
     ? choice(source.header, Object.keys(HEADERS), "页眉") : undefined;
   if (!header && source.header != null) throw new Error("此模板需要新版格式才能使用页眉。");
+  const layout = source.version === TEMPLATE_LAYOUT_VERSION
+    ? choice(source.layout, LAYOUTS, "卡片结构") : undefined;
+  if (!layout && source.layout != null) throw new Error("此模板需要新版格式才能使用卡片结构。");
+  const emphasis = layout === "manuscript" ? choice(source.emphasis ?? "last", ["first", "last"], "划线句子") : undefined;
+  if (!emphasis && source.emphasis != null) throw new Error("只有划线手稿使用划线句子设置。");
   const assets = normalizeAssets(source.assets);
   const rawStyles = object(source.typography ?? {}, "文字样式");
   if (Object.keys(rawStyles).some(key => !TEXT_BLOCKS.includes(key))) throw new Error("模板包含未知的文字区块。");
@@ -269,10 +292,12 @@ export function normalizeTemplate(raw) {
     type: TEMPLATE_TYPE,
     version: source.version,
     ...(header ? { header } : {}),
+    ...(layout ? { layout } : {}),
+    ...(emphasis ? { emphasis } : {}),
     id: boundedID(source.id, 128, "模板标识"),
     name: templateName(source.name),
     author: templateAuthor(source.author ?? ""),
-    canvas: normalizeCanvas(object(source.canvas, "画布")),
+    canvas: normalizeCanvas(object(source.canvas, "画布"), layout),
     blocks: normalizeBlocks(source.blocks),
     creditLayout: choice(source.creditLayout ?? "inline", ["inline", "stacked"], "书名与作者排布"),
     typography,

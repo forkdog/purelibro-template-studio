@@ -2,7 +2,9 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
 import { readPackage, writePackage } from "../docs/src/archive.mjs";
-import { newTemplate, normalizeTemplate, TEMPLATE_HEADER_VERSION, TEMPLATE_TYPE } from "../docs/src/manifest.mjs";
+import {
+  newTemplate, normalizeTemplate, TEMPLATE_HEADER_VERSION, TEMPLATE_LAYOUT_VERSION, TEMPLATE_TYPE
+} from "../docs/src/manifest.mjs";
 import { identifyPaperPreset, PAPER_PRESETS } from "../docs/src/paper-presets.mjs";
 import { styleForTheme, TEMPLATE_THEMES } from "../docs/src/themes.mjs";
 import { unzipSync, zipSync } from "../docs/vendor/fflate.mjs";
@@ -81,7 +83,7 @@ test("round-trips every theme including its header, canvas, typography and backg
     const blockOrder = style.blocks.filter(block => block.enabled).map(block => block.type).join(",");
     const { width, paddingX, paddingY, blockSpacing } = style.canvas;
     layouts.add(JSON.stringify({
-      header: style.header, width, paddingX, paddingY, blockSpacing, blockOrder, creditLayout: style.creditLayout,
+      header: style.header, layout: style.layout, width, paddingX, paddingY, blockSpacing, blockOrder, creditLayout: style.creditLayout,
       excerptAlignment: style.typography.excerpt.alignment
     }));
     blockOrders.add(blockOrder);
@@ -114,6 +116,18 @@ test("requires a recognized header in v2 and keeps regular layouts in v1", () =>
   assert.throws(() => normalizeTemplate({ ...current, header: "unrecognized" }), /页眉/);
   assert.throws(() => normalizeTemplate({ ...draft, header: "vertical" }), /新版格式/);
   assert.equal(normalizeTemplate(draft).version, 1);
+});
+
+test("v3 preserves the chosen sentence and validates the remaining body column", async () => {
+  const draft = { ...newTemplate(), version: TEMPLATE_LAYOUT_VERSION, layout: "manuscript" };
+  assert.equal(normalizeTemplate(draft).emphasis, "last");
+  const bytes = await writePackage(packageData({ ...draft, emphasis: "first" }));
+  const { template } = await readPackage(new File([bytes], "手稿.purelibroexcerpt"));
+  assert.equal(template.layout, "manuscript");
+  assert.equal(template.emphasis, "first");
+  assert.throws(() => normalizeTemplate({ ...draft, version: TEMPLATE_HEADER_VERSION, header: "calendar" }), /卡片结构/);
+  assert.throws(() => normalizeTemplate({ ...draft, layout: "chapterTab", emphasis: "first" }), /划线句子/);
+  assert.throws(() => normalizeTemplate({ ...draft, layout: "postcard", canvas: { width: 280, paddingX: 5 } }), /正文宽度/);
 });
 
 test("opens a minimal v1 manifest with native defaults", async () => {

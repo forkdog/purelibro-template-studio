@@ -1,4 +1,4 @@
-import { HEADERS } from "./manifest.mjs?v=284e70b0fe85";
+import { HEADERS, fixedTextBlock, leadingColumnWidth, placesImageOutsideBody } from "./manifest.mjs?v=1f7481e32bfc";
 
 const fontFamilies = {
   song: '"Songti SC", "Noto Serif CJK SC", SimSun, serif',
@@ -15,6 +15,7 @@ const samples = {
       "雨落下来，街上的灯就一盏一盏地亮了。"
     ],
     book: "微光手记",
+    chapter: "第十二章 · 等雨",
     author: "林序",
     note: "我想记下的是等雨的那一刻。"
   },
@@ -27,6 +28,7 @@ const samples = {
       "后来我想起那个早晨，最清楚的是茶壶落回炉子时轻轻的一响，还有风把河边的草吹向同一边。"
     ],
     book: "远路",
+    chapter: "第五章 · 渡口",
     author: "林序",
     note: "这里适合用长摘录试一下行距和段间距。"
   }
@@ -34,6 +36,8 @@ const samples = {
 
 const graphemes = typeof Intl.Segmenter === "function"
   ? new Intl.Segmenter("zh", { granularity: "grapheme" }) : null;
+const sentences = typeof Intl.Segmenter === "function"
+  ? new Intl.Segmenter("zh", { granularity: "sentence" }) : null;
 const characters = value => graphemes
   ? Array.from(graphemes.segment(value), item => item.segment) : Array.from(value);
 
@@ -99,7 +103,7 @@ function wrapParagraph(context, paragraph, width, style) {
   return wrap;
 }
 
-function textBlock(context, kind, paragraphs, width, style, customFonts) {
+function textBlock(context, kind, paragraphs, width, style, customFonts, emphasis) {
   setFont(context, style, customFonts);
   const metrics = context.measureText("国Ag");
   const ascent = metrics.fontBoundingBoxAscent ?? metrics.actualBoundingBoxAscent;
@@ -107,40 +111,76 @@ function textBlock(context, kind, paragraphs, width, style, customFonts) {
   const lineHeight = Math.max(fontHeight, style.size * style.lineHeight);
   let height = 0;
   const lines = [];
+  const emphasizedParagraph = emphasis === "first" ? 0 : paragraphs.length - 1;
   paragraphs.forEach((paragraph, index) => {
     if (index) height += style.paragraphSpacing;
+    let highlight;
+    if (emphasis && index === emphasizedParagraph) {
+      const segments = sentences ? Array.from(sentences.segment(paragraph))
+        : Array.from(paragraph.matchAll(/[^。！？]+[。！？]*/g), match => ({ segment: match[0], index: match.index }));
+      const chosen = emphasis === "first" ? segments[0] : segments.at(-1);
+      if (chosen) highlight = [chosen.index, chosen.index + chosen.segment.trimEnd().length];
+    }
+    let cursor = 0;
     for (const line of wrapParagraph(context, paragraph, width, style)) {
-      lines.push({ ...line, y: height + (lineHeight - fontHeight) / 2 + ascent });
+      const result = { ...line, y: height + (lineHeight - fontHeight) / 2 + ascent };
+      if (highlight) {
+        const offset = paragraph.indexOf(line.text, cursor);
+        if (offset >= 0) {
+          cursor = offset + line.text.length;
+          const start = Math.max(offset, highlight[0]);
+          const end = Math.min(cursor, highlight[1]);
+          if (start < end) result.underline = [start - offset, end - offset];
+        }
+      }
+      lines.push(result);
       height += lineHeight;
     }
   });
   return { kind, paragraphs, height: Math.ceil(height), style, lines };
 }
 
-function blocksForSample(context, template, resources, sampleKey, includesNote) {
-  const sample = samples[sampleKey];
-  const width = template.canvas.width - 2 * template.canvas.paddingX;
+function blocksForSample(context, template, resources, sample, width, includesNote) {
   const credit = ["《" + sample.book + "》", sample.author];
+  const compactDate = template.layout ? sample.date.slice(-10).replaceAll("/", ".") : sample.date;
   const paragraphs = {
-    date: [sample.date], excerpt: sample.excerpt,
-    bookCredit: template.creditLayout === "inline" ? [credit.join(" · ")] : credit,
+    date: [compactDate], excerpt: sample.excerpt,
+    bookCredit: template.layout === "chapterTab" ? [sample.author]
+      : template.creditLayout === "inline" ? [credit.join(" · ")] : credit,
     note: includesNote ? [sample.note] : []
   };
   const boxes = [];
   for (const { type, enabled } of template.blocks) {
-    if (!enabled || type === HEADERS[template.header]) continue;
+    if (!enabled || type === fixedTextBlock(template)) continue;
     if (type === "divider") boxes.push({ kind: type, height: 1 });
     else if (type === "quotation") boxes.push({ kind: type, height: 39 });
-    else if (paragraphs[type]?.length) boxes.push(textBlock(context, type, paragraphs[type], width, template.typography[type], resources.fonts));
+    else if (paragraphs[type]?.length) {
+      const emphasis = type === "excerpt" && template.layout === "manuscript" ? template.emphasis ?? "last" : undefined;
+      boxes.push(textBlock(context, type, paragraphs[type], width, template.typography[type], resources.fonts, emphasis));
+    }
   }
   return boxes;
 }
 
-function headerForSample(template, sample) {
+function headerForSample(context, template, resources, sample) {
   const { header, canvas: { width, paddingX, paddingY } } = template;
+  const column = width - 2 * paddingX;
+  if (template.layout === "bookplate") {
+    const style = template.typography.bookCredit;
+    const coverWidth = Math.min(68, Math.floor(column * .32));
+    const coverHeight = Math.ceil(coverWidth * 1.36);
+    const labelWidth = column - coverWidth - 16;
+    const title = textBlock(context, "bookCredit", [sample.book], labelWidth, style, resources.fonts);
+    const authorStyle = { ...style, size: Math.max(9, Math.min(16, style.size * .56)), weight: "400" };
+    const author = textBlock(context, "bookCredit", [sample.author], labelWidth, authorStyle, resources.fonts);
+    const rowHeight = Math.max(coverHeight, title.height + 4 + author.height);
+    return {
+      kind: "bookplate", spoken: [sample.book, sample.author], title, author, rowHeight, labelWidth,
+      coverWidth, coverHeight, height: paddingY + rowHeight + 16
+    };
+  }
   if (!header) return null;
   const style = template.typography[HEADERS[header]];
-  const column = width - 2 * paddingX;
   if (header === "calendar") {
     const sizes = [Math.min(style.size * 3.35, width * .26), style.size, Math.max(9, style.size * .68)];
     let top = paddingY;
@@ -198,7 +238,96 @@ function paintCover(context, image, width, height) {
   context.drawImage(image, (width - w) / 2, (height - h) / 2, w, h);
 }
 
+function inkOnAccent(accent) {
+  const value = Number.parseInt(accent.slice(1), 16);
+  const luma = ((value >> 16) & 255) * .2126 + ((value >> 8) & 255) * .7152 + (value & 255) * .0722;
+  return luma > 145 ? "#242820" : "#F6EAD4";
+}
+
+function paintBookplate(context, header, paper, resources) {
+  const { paddingX: x, paddingY: y, accent, width } = paper;
+  const { title, author, rowHeight, coverWidth, coverHeight, labelWidth } = header;
+  const coverTop = y + (rowHeight - coverHeight) / 2;
+  context.save();
+  context.beginPath();
+  context.rect(x, coverTop, coverWidth, coverHeight);
+  context.clip();
+  context.fillStyle = accent;
+  context.fillRect(x, coverTop, coverWidth, coverHeight);
+  context.fillStyle = "#14231945";
+  context.fillRect(x, coverTop, 4, coverHeight);
+  const ink = inkOnAccent(accent);
+  context.strokeStyle = ink + "80";
+  context.lineWidth = 2;
+  for (const offset of [0, 13]) {
+    context.beginPath();
+    context.moveTo(x + 4, coverTop + coverHeight - 8 + offset);
+    context.lineTo(x + coverWidth, coverTop + coverHeight - 34 + offset);
+    context.stroke();
+  }
+  context.fillStyle = ink;
+  context.beginPath();
+  context.arc(x + coverWidth * .81, coverTop + coverHeight * .72, 3, 0, 2 * Math.PI);
+  context.fill();
+  context.font = '13px "Songti SC", serif';
+  context.textAlign = "left";
+  context.textBaseline = "top";
+  const name = characters(header.spoken[0]);
+  context.fillText(name.slice(0, 2).join(""), x + 11, coverTop + 10);
+  if (name.length > 2) context.fillText(name.slice(2).join(""), x + 11, coverTop + 27, coverWidth - 15);
+  context.restore();
+
+  const labelX = x + coverWidth + 16;
+  const labelTop = y + (rowHeight - title.height - author.height - 4) / 2;
+  paintText(context, title, resources, labelX, labelTop, labelWidth);
+  paintText(context, author, resources, labelX, labelTop + title.height + 4, labelWidth);
+  context.fillStyle = accent + "50";
+  context.fillRect(x, header.height - 1, width - 2 * x, 1);
+}
+
+function paintSide(context, template, resources, sample, leading, photoHeight, height) {
+  const { canvas: paper, layout } = template;
+  if (layout === "manuscript") {
+    context.fillStyle = paper.accent + "66";
+    context.fillRect(Math.max(0, paper.paddingX - 17), 0, 1, height);
+    return;
+  }
+  if (!leading) return;
+  context.fillStyle = paper.accent;
+  context.fillRect(0, 0, leading, height);
+  if (layout === "postcard") {
+    const image = resources.background?.image;
+    if (!image) return;
+    context.save();
+    context.beginPath();
+    context.rect(0, 0, leading, photoHeight);
+    context.clip();
+    context.globalAlpha = paper.imageOpacity / 100;
+    paintCover(context, image, leading, photoHeight);
+    context.restore();
+    return;
+  }
+  const top = Math.max(21, paper.paddingY);
+  const ink = inkOnAccent(paper.accent);
+  for (const [text, fraction, size, step] of [
+    [sample.chapter, .31, 12, 15],
+    [sample.book, .67, 19, 23]
+  ]) {
+    context.fillStyle = size === 12 ? ink + "DB" : ink;
+    context.font = size + 'px "Songti SC", serif';
+    context.textAlign = "center";
+    context.textBaseline = "middle";
+    characters(text).forEach((char, index) => {
+      context.fillText(verticalForms[char] ?? char, leading * fraction, top + (index + .5) * step, leading * .33);
+    });
+  }
+}
+
 function paintHeader(context, header, paper, resources) {
+  if (header.kind === "bookplate") {
+    paintBookplate(context, header, paper, resources);
+    return;
+  }
   const { width } = paper;
   if (header.kind === "photo") {
     context.save();
@@ -281,7 +410,7 @@ function paintPaper(context, paper, image, width, height) {
   }
 }
 
-function paintText(context, box, resources, x, top, width) {
+function paintText(context, box, resources, x, top, width, accent) {
   const { style } = box;
   setFont(context, style, resources.fonts);
   context.fillStyle = style.color;
@@ -295,6 +424,22 @@ function paintText(context, box, resources, x, top, width) {
     const justification = style.alignment === "justify" && !line.last && charList.length > 1
       ? Math.max(0, remaining) / (charList.length - 1) : 0;
     const spacing = style.letterSpacing + justification;
+    if (line.underline) {
+      const [from, to] = line.underline;
+      const distance = index => index === 0 ? 0 : textWidth(context, line.text.slice(0, index), spacing) + spacing;
+      const x1 = start + distance(from);
+      const x2 = start + Math.min(width - line.inset, distance(to));
+      const y = top + line.y + Math.max(2, style.size * .12);
+      context.save();
+      context.strokeStyle = accent;
+      context.lineWidth = Math.max(1.5, style.size * .1);
+      context.lineCap = "round";
+      context.beginPath();
+      context.moveTo(x1, y);
+      context.quadraticCurveTo((x1 + x2) / 2, y + .8, x2, y - .4);
+      context.stroke();
+      context.restore();
+    }
     if (spacing === 0) {
       context.fillText(line.text, start, top + line.y);
       continue;
@@ -310,19 +455,32 @@ export function renderCard(canvas, template, resources, { sample = "short", incl
   const paper = template.canvas;
   const width = paper.width;
   const context = canvas.getContext("2d", { alpha: false });
-  const header = headerForSample(template, samples[sample]);
-  const boxes = blocksForSample(context, template, resources, sample, includesNote);
+  const shown = samples[sample];
+  const leading = leadingColumnWidth(width, template.layout);
+  const column = width - leading - 2 * paper.paddingX;
+  const header = headerForSample(context, template, resources, shown);
+  const boxes = blocksForSample(context, template, resources, shown, column, includesNote);
   const photo = header?.kind === "photo";
   const bodyTop = header ? header.height + (photo ? paper.paddingY : paper.blockSpacing) : paper.paddingY;
-  const height = Math.ceil(bodyTop + paper.paddingY + boxes.reduce((sum, box) => sum + box.height, 0)
-    + Math.max(0, boxes.length - 1) * paper.blockSpacing);
+  const naturalHeight = bodyTop + paper.paddingY + boxes.reduce((sum, box) => sum + box.height, 0)
+    + Math.max(0, boxes.length - 1) * paper.blockSpacing;
+  const postcardHeight = template.layout === "postcard" ? Math.ceil(leading * .8) : 0;
+  let minimumHeight = postcardHeight;
+  if (template.layout === "manuscript") minimumHeight = Math.ceil(width * .82);
+  if (template.layout === "chapterTab") {
+    minimumHeight = Math.max(Math.ceil(width * .85), Math.max(21, paper.paddingY) + Math.max(
+      characters(shown.book).length * 23, characters(shown.chapter).length * 15
+    ) + paper.paddingY);
+  }
+  const height = Math.ceil(Math.max(minimumHeight, naturalHeight));
   const ratio = thumbnail ? Math.min(1.5, 600 / Math.max(width, height))
     : Math.min(2, window.devicePixelRatio || 1);
   canvas.width = Math.max(1, Math.ceil(width * ratio));
   canvas.height = Math.max(1, Math.ceil(height * ratio));
   context.setTransform(canvas.width / width, 0, 0, canvas.height / height, 0, 0);
   context.imageSmoothingQuality = "high";
-  paintPaper(context, paper, photo ? null : resources.background?.image, width, height);
+  paintPaper(context, paper, placesImageOutsideBody(template) ? null : resources.background?.image, width, height);
+  paintSide(context, template, resources, shown, leading, postcardHeight, height);
   if (header) paintHeader(context, header, paper, resources);
   if (paper.frame) {
     context.strokeStyle = paper.accent;
@@ -331,12 +489,17 @@ export function renderCard(canvas, template, resources, { sample = "short", incl
   }
 
   let top = bodyTop;
-  const x = paper.paddingX;
-  const column = width - 2 * x;
-  for (const box of boxes) {
+  const x = leading + paper.paddingX;
+  const slack = Math.max(0, minimumHeight - naturalHeight);
+  const footer = boxes.at(-1)?.kind === "bookCredit" ? boxes.length - 1 : -1;
+  const beforeFooter = footer > 0 && boxes[footer - 1].kind === "divider" ? footer - 1 : footer;
+  const beforeBody = boxes.findIndex(box => box.kind === "excerpt");
+  for (const [index, box] of boxes.entries()) {
+    if (beforeFooter > beforeBody && (index === beforeBody || index === beforeFooter)) top += slack / 2;
     if (box.kind === "divider") {
-      context.fillStyle = paper.accent;
-      context.fillRect(x, top, column, 1);
+      const manuscript = template.layout === "manuscript";
+      context.fillStyle = manuscript ? paper.accent + "80" : paper.accent;
+      context.fillRect(x, top, manuscript ? Math.min(110, column) : column, 1);
     } else if (box.kind === "quotation") {
       context.font = '44px Georgia, serif';
       context.fillStyle = paper.accent;
@@ -344,13 +507,14 @@ export function renderCard(canvas, template, resources, { sample = "short", incl
       context.textBaseline = "alphabetic";
       context.fillText("“", x, top + 36);
     } else {
-      paintText(context, box, resources, x, top, column);
+      paintText(context, box, resources, x, top, column, paper.accent);
     }
     top += box.height + paper.blockSpacing;
   }
   if (!thumbnail) {
     canvas.style.width = width + "px";
-    const text = [...(header?.spoken ?? []), ...boxes.flatMap(box => box.paragraphs ?? [])];
+    const rail = template.layout === "chapterTab" ? [shown.book, shown.chapter] : [];
+    const text = [...rail, ...(header?.spoken ?? []), ...boxes.flatMap(box => box.paragraphs ?? [])];
     canvas.setAttribute("aria-label", "示例书摘 · " + text.join(" "));
   }
   return { width, height };

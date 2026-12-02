@@ -1,6 +1,73 @@
-import { newTemplate, normalizeTemplate, TEMPLATE_HEADER_VERSION } from "./manifest.mjs?v=284e70b0fe85";
+import { newTemplate, normalizeTemplate, TEMPLATE_HEADER_VERSION, TEMPLATE_LAYOUT_VERSION } from "./manifest.mjs?v=1f7481e32bfc";
 
 export const TEMPLATE_THEMES = [
+  {
+    name: "划线手稿",
+    caption: "保留整段摘录，给重点句加红线",
+    layout: "manuscript",
+    paper: "paper-fine-grain.png",
+    canvas: {
+      width: 400, paddingX: 43, paddingY: 25, blockSpacing: 15,
+      background: "#FAF2E4", accent: "#A7503F", imageOpacity: 32, frame: false
+    },
+    blocks: ["date", "excerpt", "divider", "bookCredit"],
+    creditLayout: "inline",
+    typography: {
+      excerpt: { family: "kai", size: 24, color: "#352C23", alignment: "left", lineHeight: 1.72, paragraphSpacing: 16, indent: 0 },
+      date: { size: 13, color: "#775C48", alignment: "right", letterSpacing: .75 },
+      bookCredit: { family: "sans", size: 12, color: "#6E4B39", alignment: "left" },
+      note: { family: "kai", color: "#6E4B39" }
+    }
+  },
+  {
+    name: "章节侧签",
+    caption: "左栏竖排书名与章名，右栏排正文",
+    layout: "chapterTab",
+    canvas: {
+      width: 400, paddingX: 25, paddingY: 26, blockSpacing: 19,
+      background: "#FAF9F5", accent: "#293548", frame: false
+    },
+    blocks: ["excerpt", "bookCredit"],
+    typography: {
+      excerpt: { size: 22, color: "#262B34", alignment: "left", lineHeight: 1.8, paragraphSpacing: 17, indent: 0 },
+      bookCredit: { family: "sans", size: 12, color: "#5A636F" },
+      note: { color: "#5A636F" }
+    }
+  },
+  {
+    name: "横版明信片",
+    caption: "左图右文，出处放在右下角",
+    layout: "postcard",
+    image: "misty-estuary.jpg",
+    canvas: {
+      width: 680, paddingX: 24, paddingY: 23, blockSpacing: 15,
+      background: "#FAF7EB", accent: "#365C55", imageOpacity: 100, frame: false
+    },
+    blocks: ["date", "excerpt", "bookCredit"],
+    creditLayout: "inline",
+    typography: {
+      excerpt: { size: 18, color: "#223B3A", alignment: "left", lineHeight: 1.62, paragraphSpacing: 11, indent: 0 },
+      date: { size: 12, color: "#536D60", alignment: "right", letterSpacing: .9 },
+      bookCredit: { family: "sans", size: 12, color: "#536356", alignment: "right" },
+      note: { color: "#536356" }
+    }
+  },
+  {
+    name: "藏书卡",
+    caption: "书封、书名和作者并排放在页首",
+    layout: "bookplate",
+    canvas: {
+      width: 400, paddingX: 25, paddingY: 22, blockSpacing: 15,
+      background: "#F8F3E8", accent: "#385344", frame: false
+    },
+    blocks: ["excerpt", "date"],
+    typography: {
+      excerpt: { size: 19, color: "#302F2A", alignment: "left", lineHeight: 1.68, paragraphSpacing: 11, indent: 0 },
+      date: { size: 12, color: "#695E4F", alignment: "right" },
+      bookCredit: { family: "song", size: 25, color: "#302F2A", alignment: "left", lineHeight: 1.25 },
+      note: { color: "#695E4F" }
+    }
+  },
   {
     name: "竖排题签",
     caption: "书名、作者分列竖排",
@@ -151,6 +218,10 @@ export function styleForTheme(theme) {
     draft.header = theme.header;
     draft.version = TEMPLATE_HEADER_VERSION;
   }
+  if (theme.layout) {
+    draft.layout = theme.layout;
+    draft.version = TEMPLATE_LAYOUT_VERSION;
+  }
   Object.assign(draft.canvas, theme.canvas);
   if (theme.paper) draft.canvas.imageMode = "tile";
   if (theme.blocks) draft.blocks = theme.blocks.map(type => ({ type, enabled: true }));
@@ -158,6 +229,9 @@ export function styleForTheme(theme) {
   for (const [kind, style] of Object.entries(theme.typography ?? {})) {
     Object.assign(draft.typography[kind], style);
   }
-  const { version, header, canvas, blocks, creditLayout, typography } = normalizeTemplate(draft);
-  return { version, ...(header ? { header } : {}), canvas, blocks, creditLayout, typography };
+  const { version, header, layout, emphasis, canvas, blocks, creditLayout, typography } = normalizeTemplate(draft);
+  return {
+    version, ...(header ? { header } : {}), ...(layout ? { layout } : {}), ...(emphasis ? { emphasis } : {}),
+    canvas, blocks, creditLayout, typography
+  };
 }

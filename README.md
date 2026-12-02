@@ -31,4 +31,6 @@ GitHub Pages 从 `main` 分支的 `/docs` 发布。模板包包含根目录 `man
 
 常规版式导出为 v1。页眉版式导出为 v2，需要支持新版模板的 PureLibro。v2 的 `header` 可取 `vertical`、`photo` 或 `calendar`，分别从书名和作者或摘录日期生成页眉。照片封页将 `assets.image` 铺在顶部的封面区域，正文纸张使用画布底色和纸纹。
 
+四种新结构导出为 v3，由 `layout` 指定。划线手稿（`manuscript`）的 `emphasis` 选择第一句（`first`）或最后一句（`last`，默认）。章节侧签（`chapterTab`）读取实际书名和章名。横版明信片（`postcard`）把 `assets.image` 放在左侧的固定照片区域。藏书卡（`bookplate`）读取阅读中的书封、书名和作者。
+
 ZIP 读写使用 [fflate 0.8.3](https://github.com/101arrowz/fflate/tree/v0.8.3) 的浏览器版本。[fflate 许可](docs/vendor/fflate-LICENSE.txt)

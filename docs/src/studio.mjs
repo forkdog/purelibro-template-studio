@@ -1,11 +1,12 @@
 import {
   BLOCKS, TEXT_BLOCKS, BUILTIN_FONTS, IMAGE_TYPES, LIMITS, NUMERIC_TEXT, NUMERIC_CANVAS,
-  HEADERS, TEMPLATE_VERSION, TEMPLATE_HEADER_VERSION, defaultTextStyle, fileExtension, newTemplate, safeFileName, templateName
-} from "./manifest.mjs?v=284e70b0fe85";
-import { checkBackground, checkFont, readPackage, writePackage } from "./archive.mjs?v=48ab14477475";
+  LAYOUTS, TEMPLATE_VERSION, TEMPLATE_HEADER_VERSION, TEMPLATE_LAYOUT_VERSION, fixedTextBlock, leadingColumnWidth,
+  placesImageOutsideBody, defaultTextStyle, fileExtension, newTemplate, safeFileName, templateName
+} from "./manifest.mjs?v=1f7481e32bfc";
+import { checkBackground, checkFont, readPackage, writePackage } from "./archive.mjs?v=e19d15dc3400";
 import { PAPER_PRESETS, fetchPaperPreset, identifyPaperPreset } from "./paper-presets.mjs";
-import { renderCard, thumbnailFor } from "./preview.mjs?v=5a846d62a299";
-import { styleForTheme, TEMPLATE_THEMES } from "./themes.mjs?v=9d18d35d8bcc";
+import { renderCard, thumbnailFor } from "./preview.mjs?v=e7addc30c63e";
+import { styleForTheme, TEMPLATE_THEMES } from "./themes.mjs?v=da35d67698f0";
 
 const byID = id => document.getElementById(id);
 const all = selector => Array.from(document.querySelectorAll(selector));
@@ -13,7 +14,8 @@ const fields = {
   name: byID("template-name"), author: byID("template-author"),
   list: byID("block-list"), up: byID("move-up"), down: byID("move-down"),
   textBlock: byID("text-block"), family: byID("font-family"),
-  credit: byID("credit-layout"), header: byID("header-layout"), text: all("[data-text]"), paper: all("[data-canvas]"),
+  credit: byID("credit-layout"), structure: byID("header-layout"), emphasis: byID("emphasis-mode"),
+  text: all("[data-text]"), paper: all("[data-canvas]"),
   texture: byID("paper-texture"), imageMode: byID("image-mode"),
   preview: byID("preview"), previewSize: byID("preview-size"), note: byID("show-note"),
   tabs: all("[data-tab]"), samples: all("[data-sample]"), alignment: all("[data-align]"),
@@ -112,8 +114,16 @@ const blockRows = new Map(Object.entries(BLOCKS).map(([kind, { label, symbol }])
   return [kind, { row, button, buttonLabel, toggle }];
 }));
 
+function blockLabel(kind) {
+  if (kind === "bookCredit" && template.layout === "chapterTab") return "作者";
+  if (kind === fixedTextBlock(template)) {
+    return (template.layout === "bookplate" ? "书封 · " : "页眉 · ") + BLOCKS[kind].label;
+  }
+  return BLOCKS[kind].label;
+}
+
 function syncBlocks() {
-  const header = HEADERS[template.header];
+  const header = fixedTextBlock(template);
   const movable = template.blocks.filter(block => block.type !== header);
   const ordered = header ? [template.blocks.find(block => block.type === header), ...movable] : movable;
   const selectedIndex = movable.findIndex(block => block.type === activeBlock);
@@ -121,13 +131,14 @@ function syncBlocks() {
   const rows = ordered.map(({ type, enabled }) => {
     const { row, button, buttonLabel, toggle } = blockRows.get(type);
     const isHeader = type === header;
-    buttonLabel.data = (isHeader ? "页眉 · " : "") + BLOCKS[type].label;
+    buttonLabel.data = blockLabel(type);
     row.classList.toggle("is-selected", activeBlock === type);
     row.classList.toggle("is-disabled", !enabled && !isHeader);
     button.setAttribute("aria-pressed", String(activeBlock === type));
     if (toggle) {
       toggle.hidden = isHeader;
       toggle.checked = enabled;
+      toggle.setAttribute("aria-label", "显示" + blockLabel(type));
     }
     return row;
   });
@@ -140,7 +151,7 @@ function syncBlocks() {
 }
 
 function moveBlock(delta) {
-  const header = HEADERS[template.header];
+  const header = fixedTextBlock(template);
   const movable = template.blocks.filter(block => block.type !== header);
   const index = movable.findIndex(block => block.type === activeBlock);
   const destination = movable[index + delta];
@@ -171,11 +182,11 @@ function syncField(input, value) {
 
 function syncTextFields() {
   const style = template.typography[activeTextBlock];
-  const header = HEADERS[template.header];
+  const header = fixedTextBlock(template);
   const isHeader = activeTextBlock === header;
   const calendar = isHeader && template.header === "calendar";
   for (const item of fields.textBlock.options) {
-    item.textContent = (item.value === header ? "页眉 · " : "") + BLOCKS[item.value].label;
+    item.textContent = blockLabel(item.value);
   }
   fields.textBlock.value = activeTextBlock;
   fields.family.replaceChildren(
@@ -200,22 +211,27 @@ function syncTextFields() {
 }
 
 function maxHorizontalPadding(width) {
-  return Math.min(NUMERIC_CANVAS.paddingX[1], (width - 160) / 2);
+  return Math.min(NUMERIC_CANVAS.paddingX[1], (width - leadingColumnWidth(width, template.layout) - 160) / 2);
+}
+
+function imageLabel() {
+  if (template.layout === "postcard") return "照片";
+  return template.header === "photo" ? "封面图" : "背景图";
 }
 
 function syncImageFields() {
-  const photo = template.header === "photo";
+  const photo = placesImageOutsideBody(template);
   const image = resources.background;
   const preset = photo ? null : PAPER_PRESETS.get(image?.preset);
   const name = preset?.label ?? image?.file.name;
   fields.texture.value = preset ? image.preset : template.canvas.texture;
   byID("paper-presets").hidden = photo;
   byID("paper-presets").disabled = photo;
-  byID("accent-label").textContent = photo ? "封面底色" : "装饰色";
-  byID("image-action").textContent = (image ? "替换" : "导入") + (photo ? "封面图" : "背景图");
+  byID("accent-label").textContent = template.layout === "postcard" ? "照片栏底色" : photo ? "封面底色" : "装饰色";
+  byID("image-action").textContent = (image ? "替换" : "导入") + imageLabel();
   byID("image-name").textContent = name ?? "PNG / JPG / WebP";
   byID("image-name").title = name ?? "";
-  byID("remove-image").textContent = preset ? "移除纸纹" : photo ? "移除封面图" : "移除背景图";
+  byID("remove-image").textContent = preset ? "移除纸纹" : "移除" + imageLabel();
   byID("remove-image").hidden = !image;
   byID("image-settings").hidden = !image;
   byID("image-placement").hidden = photo;
@@ -248,8 +264,10 @@ function syncTemplate() {
   fields.name.value = template.name;
   fields.author.value = template.author;
   fields.credit.value = template.creditLayout;
-  fields.credit.closest(".field").hidden = HEADERS[template.header] === "bookCredit";
-  fields.header.value = template.header ?? "";
+  fields.credit.closest(".field").hidden = fixedTextBlock(template) === "bookCredit" || template.layout === "chapterTab";
+  fields.structure.value = template.layout ?? template.header ?? "";
+  fields.emphasis.value = template.emphasis ?? "last";
+  byID("emphasis-settings").hidden = template.layout !== "manuscript";
   const padding = fields.paper.find(input => input.dataset.canvas === "paddingX");
   padding.max = maxHorizontalPadding(template.canvas.width);
   for (const input of fields.paper) syncField(input, template.canvas[input.dataset.canvas]);
@@ -382,7 +400,7 @@ async function loadFont(file) {
 async function runArchive(action, input) {
   let worker;
   try {
-    worker = new Worker(new URL("./archive-worker.mjs?v=b7cf9174b7d9", import.meta.url), { type: "module" });
+    worker = new Worker(new URL("./archive-worker.mjs?v=6412d4e7bb49", import.meta.url), { type: "module" });
     const reply = await new Promise((resolve, reject) => {
       worker.onmessage = ({ data }) => resolve(data);
       worker.onerror = event => { event.preventDefault(); reject(event); };
@@ -428,7 +446,7 @@ async function changeTexture() {
       notice("已应用「" + preset.label + "」。");
     });
   } else {
-    if (template.header !== "photo" && resources.background?.preset) resources.background = null;
+    if (!placesImageOutsideBody(template) && resources.background?.preset) resources.background = null;
     template.canvas.texture = value;
   }
   syncImageFields();
@@ -476,6 +494,8 @@ function applyTheme(theme) {
   withFiles("正在套用主题…", async () => {
     const background = await loadThemeBackground(theme);
     delete template.header;
+    delete template.layout;
+    delete template.emphasis;
     Object.assign(template, styleForTheme(theme));
     resources.background = background;
     fields.note.checked = theme.previewNote ?? false;
@@ -495,7 +515,7 @@ async function openTemplate(file) {
   try {
     if (opened.background) {
       nextResources.background = await loadBackground(opened.background);
-      if (opened.template.header !== "photo" && opened.template.canvas.texture === "plain") {
+      if (!placesImageOutsideBody(opened.template) && opened.template.canvas.texture === "plain") {
         nextResources.background.preset = await identifyPaperPreset(opened.background);
       }
     }
@@ -537,7 +557,7 @@ async function exportTemplate() {
   link.click();
   link.remove();
   setTimeout(() => URL.revokeObjectURL(url), 30_000);
-  notice(snapshot.header
+  notice(snapshot.version > TEMPLATE_VERSION
     ? "模板已导出，需使用支持新版书摘模板的 PureLibro 导入。"
     : "模板已导出，可在 PureLibro 的「书摘模板」中导入。");
 }
@@ -550,12 +570,25 @@ fields.textBlock.addEventListener("change", () => chooseBlock(fields.textBlock.v
 fields.name.addEventListener("input", () => { template.name = fields.name.value; });
 fields.author.addEventListener("input", () => { template.author = fields.author.value; });
 fields.credit.addEventListener("change", () => { template.creditLayout = fields.credit.value; queueRender(); });
-fields.header.addEventListener("change", () => {
-  const header = fields.header.value;
-  template.version = header ? TEMPLATE_HEADER_VERSION : TEMPLATE_VERSION;
-  if (header) template.header = header;
-  else delete template.header;
+fields.structure.addEventListener("change", () => {
+  const selected = fields.structure.value;
+  delete template.header;
+  delete template.layout;
+  delete template.emphasis;
+  if (LAYOUTS.includes(selected)) {
+    template.layout = selected;
+    template.version = TEMPLATE_LAYOUT_VERSION;
+    if (selected === "manuscript") template.emphasis = "last";
+  } else {
+    template.version = selected ? TEMPLATE_HEADER_VERSION : TEMPLATE_VERSION;
+    if (selected) template.header = selected;
+  }
+  template.canvas.paddingX = Math.min(template.canvas.paddingX, maxHorizontalPadding(template.canvas.width));
   syncTemplate();
+});
+fields.emphasis.addEventListener("change", () => {
+  template.emphasis = fields.emphasis.value;
+  queueRender();
 });
 fields.up.addEventListener("click", () => moveBlock(-1));
 fields.down.addEventListener("click", () => moveBlock(1));
@@ -595,14 +628,14 @@ fields.tabs.forEach((tab, index) => {
 chooseFile("open-template", fields.templateFile, ([file]) => withFiles("正在读取模板…", () => openTemplate(file)));
 chooseFile("choose-image", fields.imageFile, ([file]) => withFiles("正在读取背景图…", async () => {
   const background = await loadBackground(file);
-  if (template.header !== "photo" && (!resources.background || resources.background.preset)) {
+  if (!placesImageOutsideBody(template) && (!resources.background || resources.background.preset)) {
     template.canvas.imageMode = "width";
     fields.imageMode.value = "width";
   }
   resources.background = background;
   syncImageFields();
   queueRender();
-  notice(template.header === "photo" ? "已导入封面图。" : "已导入背景图。");
+  notice("已导入" + imageLabel() + "。");
 }));
 chooseFile("choose-font", fields.fontFile, ([file]) => withFiles("正在读取字体…", async () => {
   if (resources.fonts.size >= LIMITS.fonts) throw new Error("每份模板最多可添加 8 个自定义字体，请先移除一个字体。");

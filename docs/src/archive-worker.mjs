@@ -1,4 +1,4 @@
-import { readPackage, writePackage } from "./archive.mjs?v=48ab14477475";
+import { readPackage, writePackage } from "./archive.mjs?v=e19d15dc3400";
 
 self.addEventListener("message", async ({ data }) => {
   try {
